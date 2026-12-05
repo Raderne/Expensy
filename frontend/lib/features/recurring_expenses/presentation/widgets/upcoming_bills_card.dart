@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/glass_card.dart';
+import '../../../../core/widgets/money_text.dart';
 import '../../application/upcoming_bills_controller.dart';
 import '../../domain/upcoming_bill.dart';
 
@@ -97,7 +98,7 @@ class _BillRow extends StatelessWidget {
           ),
         ),
         Text(
-          '-${money.format(bill.amount)}',
+          '$kMinus${money.format(bill.amount)}',
           style: AppTextStyles.bodyStrong.copyWith(color: AppColors.ink),
         ),
       ],

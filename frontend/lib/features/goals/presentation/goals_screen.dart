@@ -10,6 +10,7 @@ import '../../../core/widgets/ambient_background.dart';
 import '../../../core/widgets/glass_card.dart';
 import '../../../core/widgets/header_back_button.dart';
 import '../../../core/widgets/hero_gradient.dart';
+import '../../../core/widgets/money_text.dart';
 import '../../profile/presentation/widgets/edit_sheet_shell.dart';
 import '../application/goals_controller.dart';
 import '../data/goals_repository.dart';
@@ -218,12 +219,9 @@ class _Hero extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              money.format(goals.totalSaved),
-              style: AppTextStyles.heroAmount.copyWith(
-                fontSize: 38,
-                letterSpacing: -1.5,
-              ),
+            MoneyText(
+              goals.totalSaved,
+              style: AppTextStyles.moneyDisplay(size: 40),
             ),
             const SizedBox(height: 6),
             Text(

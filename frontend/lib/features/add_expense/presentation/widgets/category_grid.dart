@@ -49,14 +49,53 @@ class CategoryGrid extends StatelessWidget {
         final tiles = tilesPerRow(w);
         // N tiles → (N−1) gaps of 8px. Width already excludes outer padding.
         final tileSize = (w - (tiles - 1) * 8.0) / tiles;
+        // categories + "More" tile (always last)
+        final count = categories.length + 1;
 
+        Widget tileAt(int i) {
+          if (i == categories.length) {
+            return _MoreTile(selectedId: selectedId, onSelect: onSelect);
+          }
+          final c = categories[i];
+          return _Tile(
+            category: c,
+            selected: c.id == selectedId,
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelect(c);
+            },
+          );
+        }
+
+        // Everything fits in two rows: a static grid that reads left-to-right,
+        // top-to-bottom, so "More" lands in the last slot instead of wherever
+        // the column-major scroller would drop it.
+        if (count <= tiles * 2) {
+          final rows = (count / tiles).ceil();
+          return SizedBox(
+            height: rows * tileSize + (rows - 1) * 8,
+            child: GridView.builder(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              itemCount: count,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: tiles,
+                crossAxisSpacing: 8,
+                mainAxisSpacing: 8,
+              ),
+              itemBuilder: (_, i) => tileAt(i),
+            ),
+          );
+        }
+
+        // More than two rows' worth (custom categories): two-row horizontal
+        // scroller, "More" at the far end.
         return SizedBox(
           height: tileSize * 2 + 8,
           child: GridView.builder(
             scrollDirection: Axis.horizontal,
             physics: const BouncingScrollPhysics(),
-            // categories + "More" tile
-            itemCount: categories.length + 1,
+            itemCount: count,
             gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
               // cross-axis = vertical in a horizontal scroll → tile height
               maxCrossAxisExtent: tileSize,
@@ -65,20 +104,7 @@ class CategoryGrid extends StatelessWidget {
               crossAxisSpacing: 8,
               mainAxisSpacing: 8,
             ),
-            itemBuilder: (ctx, i) {
-              if (i == categories.length) {
-                return _MoreTile(selectedId: selectedId, onSelect: onSelect);
-              }
-              final c = categories[i];
-              return _Tile(
-                category: c,
-                selected: c.id == selectedId,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  onSelect(c);
-                },
-              );
-            },
+            itemBuilder: (_, i) => tileAt(i),
           ),
         );
       },
@@ -134,7 +160,9 @@ class _Tile extends StatelessWidget {
                 category.abbr,
                 style: AppTextStyles.labelStrong.copyWith(
                   fontSize: 10.5,
-                  color: selected ? Colors.white : color,
+                  color: selected
+                      ? AppColors.onFill(color)
+                      : AppColors.inkOn(color),
                 ),
               ),
             ),
@@ -147,7 +175,7 @@ class _Tile extends StatelessWidget {
               style: AppTextStyles.label.copyWith(
                 fontSize: 11,
                 height: 1.1,
-                color: selected ? Colors.white : AppColors.inkMid,
+                color: selected ? AppColors.onFill(color) : AppColors.inkMid,
               ),
             ),
           ],

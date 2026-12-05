@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import 'money_text.dart';
 
 /// A single transaction row: tinted square avatar + label/note + signed amount.
 /// Amount is positive for income (green) and negative for expense (ink).
@@ -41,7 +42,7 @@ class TxRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIncome = amount >= 0;
     final money = NumberFormat.simpleCurrency(locale: 'en_US');
-    final sign = isIncome ? '+' : '-';
+    final sign = isIncome ? '+' : kMinus;
     final formatted = '$sign${money.format(amount.abs())}';
 
     return Opacity(
@@ -60,7 +61,9 @@ class TxRow extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(
                 categoryAbbr,
-                style: AppTextStyles.labelStrong.copyWith(color: categoryColor),
+                style: AppTextStyles.labelStrong.copyWith(
+                  color: AppColors.inkOn(categoryColor),
+                ),
               ),
             ),
             const SizedBox(width: 12),
@@ -119,6 +122,7 @@ class TxRow extends StatelessWidget {
               formatted,
               style: AppTextStyles.bodyStrong.copyWith(
                 color: isIncome ? AppColors.success : AppColors.ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],

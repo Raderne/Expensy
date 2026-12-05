@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/glass_card.dart';
+import '../../../../core/widgets/money_text.dart';
 import '../../domain/recent_transaction.dart';
 
 /// Recent activity, presented as a first-class dashboard card so it reads as a
@@ -103,7 +104,7 @@ class _RecentTile extends StatelessWidget {
     final t = transaction;
     final isIncome = t.amount >= 0;
     final money = NumberFormat.simpleCurrency(locale: 'en_US');
-    final formatted = '${isIncome ? '+' : '-'}${money.format(t.amount.abs())}';
+    final formatted = '${isIncome ? '+' : kMinus}${money.format(t.amount.abs())}';
     final hasNote = t.note != null && t.note!.isNotEmpty;
 
     return Opacity(
@@ -123,7 +124,7 @@ class _RecentTile extends StatelessWidget {
               child: Text(
                 t.category.abbr,
                 style: AppTextStyles.labelStrong.copyWith(
-                  color: t.category.colorValue,
+                  color: AppColors.inkOn(t.category.colorValue),
                 ),
               ),
             ),
@@ -172,6 +173,7 @@ class _RecentTile extends StatelessWidget {
                   formatted,
                   style: AppTextStyles.bodyStrong.copyWith(
                     color: isIncome ? AppColors.success : AppColors.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 const SizedBox(height: 2),

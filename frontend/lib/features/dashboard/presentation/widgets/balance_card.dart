@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/money_text.dart';
 import '../../domain/dashboard_summary.dart';
 
 class BalanceCard extends StatelessWidget {
@@ -121,13 +122,9 @@ class _Amount extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(
-            money.format(summary.net),
-            maxLines: 1,
-            style: AppTextStyles.heroAmount.copyWith(
-              fontSize: 38,
-              letterSpacing: -1.5,
-            ),
+          child: MoneyText(
+            summary.net,
+            style: AppTextStyles.moneyDisplay(size: 40),
           ),
         ),
         const SizedBox(height: 4),

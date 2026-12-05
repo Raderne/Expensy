@@ -473,7 +473,9 @@ class _CategoryRow extends StatelessWidget {
               child: Text(
                 c.label,
                 style: AppTextStyles.labelStrong.copyWith(
-                  color: selected ? Colors.white : c.colorValue,
+                  color: selected
+                      ? AppColors.onFill(c.colorValue)
+                      : AppColors.inkOn(c.colorValue),
                   fontSize: 13,
                 ),
               ),

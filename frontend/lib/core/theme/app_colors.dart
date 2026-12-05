@@ -94,8 +94,25 @@ class AppColors {
     'health': CategoryColor(Color(0xFF16A34A), Color(0xFFDCFCE7)),
     'fun': CategoryColor(Color(0xFFDB2777), Color(0xFFFCE7F3)),
     'home': CategoryColor(Color(0xFF0891B2), Color(0xFFCFFAFE)),
-    'subscriptions': CategoryColor(Color(0xFF8B5CF6), Color(0xFFEDE9FE)),
+    'subscriptions': CategoryColor(Color(0xFFFBBF24), Color(0xFFFEF3C7)),
   };
+
+  /// Category/goal hues bright enough that white text or same-hue text on a
+  /// pale tint becomes hard to read (amber, yellow). Mid-tone hues return false.
+  static bool isLightHue(Color c) => c.computeLuminance() > 0.45;
+
+  /// Color for a glyph or label drawn in a category's own hue on its pale tint.
+  /// Light hues (amber) are deepened so "SU" on cream stays legible; every
+  /// other hue is returned unchanged.
+  static Color inkOn(Color c) {
+    if (!isLightHue(c)) return c;
+    final hsl = HSLColor.fromColor(c);
+    return hsl.withLightness(0.32).withSaturation(hsl.saturation * 0.9).toColor();
+  }
+
+  /// Foreground for content on a solid category-colored fill (a selected tile).
+  /// White on mid-tone hues; the deepened ink on light hues.
+  static Color onFill(Color c) => isLightHue(c) ? inkOn(c) : Colors.white;
 }
 
 @immutable
