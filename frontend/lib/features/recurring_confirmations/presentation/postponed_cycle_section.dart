@@ -10,6 +10,7 @@ import '../application/pending_occurrences_controller.dart';
 import '../application/postponed_occurrences_controller.dart';
 import '../data/recurring_confirmations_repository.dart';
 import '../domain/postponed_info.dart';
+import '../../../core/widgets/island_toast.dart';
 
 /// Edit-sheet section that surfaces a rule's currently-postponed cycle and lets
 /// the user move it to another future day or restore it to the original
@@ -105,23 +106,17 @@ class _PostponedCycleSectionState extends ConsumerState<PostponedCycleSection> {
       ref.invalidate(dashboardControllerProvider);
       widget.onChanged();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), backgroundColor: AppColors.primary),
-        );
+        IslandToast.show(message, tone: IslandTone.success);
       }
     } on RecurringConfirmationsApiException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-        );
+        IslandToast.show(e.message, tone: IslandTone.error);
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not update. Try again.'),
-            backgroundColor: AppColors.danger,
-          ),
+        IslandToast.show(
+          'Could not update. Try again.',
+          tone: IslandTone.error,
         );
       }
     } finally {

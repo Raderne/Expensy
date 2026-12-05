@@ -19,6 +19,7 @@ import '../application/postponed_occurrences_controller.dart';
 import '../data/recurring_confirmations_repository.dart';
 import '../domain/pending_occurrence.dart';
 import 'confirmation_modal.dart';
+import '../../../core/widgets/island_toast.dart';
 
 /// Lets the user act on items they pushed to a later day: confirm early (the
 /// income arrived / the expense went through) or reschedule again. Postpone
@@ -132,7 +133,6 @@ class PostponedOccurrencesScreen extends ConsumerWidget {
     PendingOccurrence o, {
     bool startOnPostpone = false,
   }) async {
-    final messenger = ScaffoldMessenger.of(context);
     final result = await showConfirmationModal(
       context,
       occurrence: o,
@@ -146,31 +146,23 @@ class PostponedOccurrencesScreen extends ConsumerWidget {
               .read(recurringConfirmationsRepositoryProvider)
               .confirm(o.id, amount: amount);
           HapticFeedback.mediumImpact();
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text(
-                o.isIncome ? 'Income confirmed' : 'Expense confirmed',
-              ),
-              backgroundColor: AppColors.success,
-            ),
+          IslandToast.show(
+            o.isIncome ? 'Income confirmed' : 'Expense confirmed',
+            tone: IslandTone.success,
           );
         case PostponeResult(:final date):
           await ref
               .read(recurringConfirmationsRepositoryProvider)
               .postpone(o.id, date);
           HapticFeedback.selectionClick();
-          messenger.showSnackBar(
-            SnackBar(
-              content: Text('Moved to ${DateFormat('MMM d').format(date)}'),
-              backgroundColor: AppColors.primary,
-            ),
+          IslandToast.show(
+            'Moved to ${DateFormat('MMM d').format(date)}',
+            tone: IslandTone.success,
           );
       }
       _invalidate(ref);
     } on RecurringConfirmationsApiException catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      IslandToast.show(e.message, tone: IslandTone.error);
     }
   }
 

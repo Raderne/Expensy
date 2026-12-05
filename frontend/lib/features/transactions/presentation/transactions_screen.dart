@@ -12,6 +12,7 @@ import '../data/transactions_repository.dart';
 import '../domain/date_grouping.dart';
 import 'widgets/day_group_card.dart';
 import 'widgets/transactions_header_bar.dart';
+import '../../../core/widgets/island_toast.dart';
 
 /// Compact (phone / folded) Transactions: the hero header above the month body.
 ///
@@ -114,16 +115,13 @@ class _TransactionsBodyState extends ConsumerState<TransactionsBody> {
   }
 
   Future<void> _deleteTransaction(String id) async {
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
           .read(transactionsControllerProvider.notifier)
           .deleteTransaction(id);
     } on TransactionsApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      IslandToast.show(e.message, tone: IslandTone.error);
     }
   }
 }

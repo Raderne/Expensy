@@ -11,6 +11,7 @@ import '../../profile/presentation/widgets/edit_sheet_shell.dart';
 import '../data/contacts_repository.dart';
 import '../domain/contact.dart';
 import 'widgets/edit_contact_sheet.dart';
+import '../../../core/widgets/island_toast.dart';
 
 class ContactsScreen extends ConsumerWidget {
   const ContactsScreen({super.key});
@@ -99,12 +100,7 @@ class ContactsScreen extends ConsumerWidget {
       (_) => const EditContactSheet(),
     );
     if (ok == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Contact added'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      IslandToast.show('Contact added', tone: IslandTone.success);
     }
   }
 
@@ -114,12 +110,7 @@ class ContactsScreen extends ConsumerWidget {
       (_) => EditContactSheet(existing: contact),
     );
     if (ok == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Contact updated'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
+      IslandToast.show('Contact updated', tone: IslandTone.success);
     }
   }
 
@@ -128,7 +119,6 @@ class ContactsScreen extends ConsumerWidget {
     WidgetRef ref,
     Contact contact,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -164,7 +154,7 @@ class ContactsScreen extends ConsumerWidget {
     if (confirmed != true) return;
     await ref.read(contactsRepositoryProvider).delete(contact.id);
     ref.invalidate(contactsProvider);
-    messenger.showSnackBar(const SnackBar(content: Text('Contact removed')));
+    IslandToast.show('Contact removed', tone: IslandTone.info);
   }
 }
 

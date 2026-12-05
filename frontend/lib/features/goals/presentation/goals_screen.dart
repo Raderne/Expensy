@@ -16,6 +16,7 @@ import 'widgets/add_funds_sheet.dart';
 import 'widgets/edit_goal_sheet.dart';
 import 'widgets/goal_estimate_sheet.dart';
 import 'widgets/rollover_prompt.dart';
+import '../../../core/widgets/island_toast.dart';
 
 class GoalsScreen extends ConsumerWidget {
   const GoalsScreen({super.key});
@@ -156,17 +157,13 @@ class GoalsScreen extends ConsumerWidget {
       if (context.mounted) _toast(context, 'Goal deleted');
     } on GoalsApiException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-        );
+        IslandToast.show(e.message, tone: IslandTone.error);
       }
     }
   }
 
   void _toast(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), backgroundColor: AppColors.surfaceAlt),
-    );
+    IslandToast.show(message, tone: IslandTone.success);
   }
 }
 

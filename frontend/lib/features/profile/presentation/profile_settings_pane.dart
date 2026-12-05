@@ -25,6 +25,7 @@ import 'widgets/edit_budget_sheet.dart';
 import 'widgets/edit_name_sheet.dart';
 import 'widgets/edit_opening_balance_sheet.dart';
 import 'widgets/edit_sheet_shell.dart';
+import '../../../core/widgets/island_toast.dart';
 
 /// Reads the app version baked into the build at compile time (from
 /// `pubspec.yaml`'s `version:`), so the About section never drifts from the
@@ -250,16 +251,9 @@ class ProfileSettingsList extends ConsumerWidget {
       if (next is UpdateAvailable) {
         showUpdateSheet(context, ref, next.info);
       } else if (next is UpdateUpToDate && !sheetVisible) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text("You're on the latest version")),
-        );
+        IslandToast.show("You're on the latest version", tone: IslandTone.info);
       } else if (next is UpdateError && !sheetVisible) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.message),
-            backgroundColor: AppColors.danger,
-          ),
-        );
+        IslandToast.show(next.message, tone: IslandTone.error);
       }
     });
   }
@@ -274,34 +268,22 @@ class ProfileSettingsList extends ConsumerWidget {
   }
 
   Future<void> _openChangePassword(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await showEditSheet<bool>(
       context,
       (_) => const ChangePasswordSheet(),
     );
     if (ok == true) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Password updated'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      IslandToast.show('Password updated', tone: IslandTone.success);
     }
   }
 
   Future<void> _openEditBudget(BuildContext context, double current) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await showEditSheet<bool>(
       context,
       (_) => EditBudgetSheet(initialAmount: current),
     );
     if (ok == true) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: const Text('Budget updated'),
-          backgroundColor: AppColors.surfaceAlt,
-        ),
-      );
+      IslandToast.show('Budget updated', tone: IslandTone.success);
     }
   }
 
@@ -309,41 +291,27 @@ class ProfileSettingsList extends ConsumerWidget {
     BuildContext context,
     double current,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await showEditSheet<bool>(
       context,
       (_) => EditOpeningBalanceSheet(initialAmount: current),
     );
     if (ok == true) {
-      messenger.showSnackBar(
-        SnackBar(
-          content: const Text('Balance updated'),
-          backgroundColor: AppColors.surfaceAlt,
-        ),
-      );
+      IslandToast.show('Balance updated', tone: IslandTone.success);
     }
   }
 
   Future<void> _openAddSideIncome(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
     final ok = await showEditSheet<bool>(
       context,
       (_) => const AddSideIncomeSheet(),
     );
     if (ok == true) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Side income added'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      IslandToast.show('Side income added', tone: IslandTone.success);
     }
   }
 
   void _showComingSoon(BuildContext context) {
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Coming soon')));
+    IslandToast.show('Coming soon', tone: IslandTone.info);
   }
 
   Future<void> _confirmSignOut(BuildContext context, WidgetRef ref) async {

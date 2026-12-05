@@ -13,6 +13,7 @@ import '../../domain/date_grouping.dart';
 import '../../domain/transaction.dart';
 import '../transactions_screen.dart';
 import 'day_group_card.dart';
+import '../../../../core/widgets/island_toast.dart';
 
 /// The month's transactions with no chrome at all: no title, no month
 /// navigator, no summary row.
@@ -59,16 +60,13 @@ class _ActivityFeedPaneState extends ConsumerState<ActivityFeedPane> {
   }
 
   Future<void> _delete(String id) async {
-    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
           .read(transactionsControllerProvider.notifier)
           .deleteTransaction(id);
     } on TransactionsApiException catch (e) {
       if (!mounted) return;
-      messenger.showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      IslandToast.show(e.message, tone: IslandTone.error);
     }
   }
 

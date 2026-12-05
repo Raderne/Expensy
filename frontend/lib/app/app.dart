@@ -9,6 +9,7 @@ import '../core/network/connectivity_service.dart';
 import '../core/sync/sync_engine.dart';
 import '../core/update/auto_update.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/island_toast.dart';
 import '../core/widgets/sync_banner.dart';
 import '../core/widgets_home/home_widget_service.dart';
 import '../core/widgets_home/widget_appearance_service.dart';
@@ -143,10 +144,16 @@ class _ExpensyAppState extends ConsumerState<ExpensyApp>
       theme: AppTheme.dark(),
       // App-wide offline/sync status bar above the navigator. Self-hides when
       // there's nothing to report.
-      builder: (context, child) => Column(
+      // The status island floats above every route, sheets and dialogs too.
+      builder: (context, child) => Stack(
         children: [
-          const SyncBanner(),
-          Expanded(child: child ?? const SizedBox.shrink()),
+          Column(
+            children: [
+              const SyncBanner(),
+              Expanded(child: child ?? const SizedBox.shrink()),
+            ],
+          ),
+          IslandToastHost(key: IslandToast.hostKey),
         ],
       ),
       routerConfig: router,

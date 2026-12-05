@@ -15,6 +15,7 @@ import '../application/income_controller.dart';
 import '../data/income_repository.dart';
 import '../domain/recurring_income.dart';
 import 'widgets/edit_recurring_income_sheet.dart';
+import '../../../core/widgets/island_toast.dart';
 
 class IncomeSourcesScreen extends ConsumerWidget {
   const IncomeSourcesScreen({super.key});
@@ -122,12 +123,7 @@ class IncomeSourcesScreen extends ConsumerWidget {
     );
     if (ok != true || !context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Income source added'),
-        backgroundColor: AppColors.success,
-      ),
-    );
+    IslandToast.show('Income source added', tone: IslandTone.success);
 
     // If the new source's payday is today, prompt to confirm/postpone right away
     // (reuses the same dashboard modal).
@@ -141,12 +137,7 @@ class IncomeSourcesScreen extends ConsumerWidget {
       (_) => EditRecurringIncomeSheet(existing: source),
     );
     if (ok == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Income source updated'),
-          backgroundColor: AppColors.surfaceAlt,
-        ),
-      );
+      IslandToast.show('Income source updated', tone: IslandTone.success);
     }
   }
 
@@ -209,15 +200,11 @@ class IncomeSourcesScreen extends ConsumerWidget {
       ref.invalidate(dashboardControllerProvider);
       ref.invalidate(transactionsControllerProvider);
       if (context.mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Income source removed')));
+        IslandToast.show('Income source removed', tone: IslandTone.info);
       }
     } on IncomeApiException catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-        );
+        IslandToast.show(e.message, tone: IslandTone.error);
       }
     }
   }

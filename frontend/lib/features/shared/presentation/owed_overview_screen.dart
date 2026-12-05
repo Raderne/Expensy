@@ -15,6 +15,7 @@ import '../../profile/presentation/widgets/edit_sheet_shell.dart';
 import '../application/owed_controller.dart';
 import '../domain/owed_overview.dart';
 import 'widgets/settle_sheet.dart';
+import '../../../core/widgets/island_toast.dart';
 
 class OwedOverviewScreen extends ConsumerWidget {
   const OwedOverviewScreen({super.key});
@@ -255,12 +256,7 @@ class _SplitRow extends ConsumerWidget {
       (_) => SettleSheet(split: split, contactName: contactName),
     );
     if (ok == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Repayment recorded'),
-          backgroundColor: AppColors.success,
-        ),
-      );
+      IslandToast.show('Repayment recorded', tone: IslandTone.success);
     }
   }
 

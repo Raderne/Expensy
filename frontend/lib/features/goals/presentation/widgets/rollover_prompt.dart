@@ -9,6 +9,7 @@ import '../../../profile/presentation/widgets/edit_sheet_shell.dart';
 import '../../application/rollovers_controller.dart';
 import '../../domain/budget_rollover.dart';
 import 'allocate_rollover_sheet.dart';
+import '../../../../core/widgets/island_toast.dart';
 
 /// Shows one card per closed month with leftover budget, each opening the
 /// allocate-to-goal sheet. Hides itself when there's nothing to allocate.
@@ -45,12 +46,7 @@ class RolloverPrompt extends ConsumerWidget {
       (_) => AllocateRolloverSheet(rollover: r),
     );
     if (ok == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Leftover added to goal'),
-          backgroundColor: AppColors.primary,
-        ),
-      );
+      IslandToast.show('Leftover added to goal', tone: IslandTone.success);
     }
   }
 }

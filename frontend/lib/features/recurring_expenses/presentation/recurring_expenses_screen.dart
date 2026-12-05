@@ -20,6 +20,7 @@ import '../data/recurring_expenses_repository.dart';
 import '../domain/recurrence.dart';
 import '../domain/recurring_expense.dart';
 import 'widgets/edit_recurring_expense_sheet.dart';
+import '../../../core/widgets/island_toast.dart';
 
 class RecurringExpensesScreen extends ConsumerWidget {
   const RecurringExpensesScreen({super.key});
@@ -109,12 +110,7 @@ class RecurringExpensesScreen extends ConsumerWidget {
     );
     if (ok != true || !context.mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Subscription added'),
-        backgroundColor: AppColors.success,
-      ),
-    );
+    IslandToast.show('Subscription added', tone: IslandTone.success);
 
     // If the new rule's first charge is due today, prompt to confirm/postpone
     // right away (reuses the same dashboard modal).
@@ -128,12 +124,7 @@ class RecurringExpensesScreen extends ConsumerWidget {
       (_) => EditRecurringExpenseSheet(existing: rule),
     );
     if (ok == true && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Subscription updated'),
-          backgroundColor: AppColors.surfaceAlt,
-        ),
-      );
+      IslandToast.show('Subscription updated', tone: IslandTone.success);
     }
   }
 
@@ -154,7 +145,6 @@ class RecurringExpensesScreen extends ConsumerWidget {
     WidgetRef ref,
     RecurringExpense rule,
   ) async {
-    final messenger = ScaffoldMessenger.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -192,13 +182,9 @@ class RecurringExpensesScreen extends ConsumerWidget {
     try {
       await ref.read(recurringExpensesRepositoryProvider).remove(rule.id);
       _invalidate(ref);
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Subscription removed')),
-      );
+      IslandToast.show('Subscription removed', tone: IslandTone.info);
     } on RecurringExpensesApiException catch (e) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
-      );
+      IslandToast.show(e.message, tone: IslandTone.error);
     }
   }
 

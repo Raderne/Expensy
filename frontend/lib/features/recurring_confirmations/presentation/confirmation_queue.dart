@@ -12,6 +12,7 @@ import '../application/postponed_occurrences_controller.dart';
 import '../data/recurring_confirmations_repository.dart';
 import '../domain/pending_occurrence.dart';
 import 'confirmation_modal.dart';
+import '../../../core/widgets/island_toast.dart';
 
 // Re-entrancy guard: the dashboard listener and the add-recurring flow can both
 // trigger the queue. A plain bool is enough — the queue is an app-global,
@@ -53,9 +54,7 @@ Future<void> runConfirmationQueue(BuildContext context) async {
         }
       } on RecurringConfirmationsApiException catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(e.message)));
+          IslandToast.show(e.message, tone: IslandTone.error);
         }
       }
     }
