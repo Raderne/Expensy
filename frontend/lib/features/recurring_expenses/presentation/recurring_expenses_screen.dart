@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/widgets/collapsing_hero.dart';
-import '../../../core/widgets/header_back_button.dart';
+import '../../../core/widgets/category_avatar.dart';
+import '../../../core/widgets/manage_list.dart';
 import '../../analytics/application/analytics_controller.dart';
 import '../../dashboard/application/dashboard_controller.dart';
 import '../../profile/presentation/widgets/edit_sheet_shell.dart';
@@ -28,102 +27,80 @@ class RecurringExpensesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(recurringExpensesControllerProvider);
-    final topInset = MediaQuery.paddingOf(context).top;
+    final rules = async.value ?? const <RecurringExpense>[];
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        slivers: [
-          SliverCollapsingHero(
-            minHeight: topInset + 56,
-            // Sized to the expanded content (header + total card) plus a little
-            // headroom so the title clears the status bar; minHeight is the
-            // collapsed bar and isn't affected.
-            maxHeight: topInset + 178,
-            expanded: Padding(
-              padding: EdgeInsets.fromLTRB(
-                pageInsetOf(context),
-                topInset + 8,
-                pageInsetOf(context),
-                22,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _heroHeader(context, 'Recurring expenses'),
-                  const SizedBox(height: 14),
-                  _TotalCard(asyncValue: async),
-                ],
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: ManageHeader(
+                title: 'Recurring expenses',
+                addLabel: 'Add subscription',
+                onAdd: () => _openAdd(context, ref),
               ),
             ),
-            collapsed: Padding(
-              padding: EdgeInsets.only(top: topInset, left: 18, right: 18),
-              child: SizedBox(
-                height: 56,
-                child: _heroHeader(context, 'Recurring expenses'),
+            if (rules.isNotEmpty)
+              SliverToBoxAdapter(child: _TotalBlock(rules: rules)),
+            async.when(
+              loading: () => const SliverFillRemaining(
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.accent),
+                ),
               ),
-            ),
-          ),
-          async.when(
-            loading: () => const SliverFillRemaining(
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
+              error: (_, _) => SliverFillRemaining(
+                child: Center(
+                  child: TextButton(
+                    onPressed: () =>
+                        ref.invalidate(recurringExpensesControllerProvider),
+                    child: const Text('Retry'),
+                  ),
+                ),
               ),
-            ),
-            error: (_, _) => SliverFillRemaining(
-              child: Center(
-                child: TextButton(
-                  onPressed: () =>
-                      ref.invalidate(recurringExpensesControllerProvider),
-                  child: const Text('Retry'),
+              data: (rules) => SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  pageInsetOf(context),
+                  12,
+                  pageInsetOf(context),
+                  28 + MediaQuery.paddingOf(context).bottom,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    if (rules.isEmpty)
+                      const ManageEmptyState(
+                        icon: Icons.autorenew_rounded,
+                        title: 'No recurring expenses yet',
+                        body:
+                            'Add Netflix, Spotify, gym, or any subscription that posts on a schedule.',
+                      )
+                    else
+                      ...rules.map(
+                        (r) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: _RuleCard(
+                            rule: r,
+                            onEdit: () => _openEdit(context, r),
+                            onToggle: () => _toggleActive(ref, r),
+                            onDelete: () => _confirmDelete(context, ref, r),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    ManageAddTile(
+                      label: 'Add subscription',
+                      onTap: () => _openAdd(context, ref),
+                    ),
+                  ],
                 ),
               ),
             ),
-            data: (rules) => SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                pageInsetOf(context),
-                16,
-                pageInsetOf(context),
-                28,
-              ),
-              sliver: SliverList.list(
-                children: [
-                  if (rules.isEmpty)
-                    const _EmptyState()
-                  else
-                    ...rules.map(
-                      (r) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _RuleCard(
-                          rule: r,
-                          onEdit: () => _openEdit(context, r),
-                          onToggle: () => _toggleActive(ref, r),
-                          onDelete: () => _confirmDelete(context, ref, r),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  _AddButton(onTap: () => _openAdd(context, ref)),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
-
-  /// Back button + centered title, shared by the expanded hero and the
-  /// collapsed bar so the title holds its position through the shrink.
-  Widget _heroHeader(BuildContext context, String title) => Row(
-    children: [
-      HeaderBackButton.onHero(onTap: () => context.pop()),
-      const Spacer(),
-      Text(title, style: AppTextStyles.titleM.copyWith(color: Colors.white)),
-      const Spacer(),
-      const SizedBox(width: 44),
-    ],
-  );
 
   Future<void> _openAdd(BuildContext context, WidgetRef ref) async {
     final ok = await showEditSheet<bool>(
@@ -152,9 +129,9 @@ class RecurringExpensesScreen extends ConsumerWidget {
     );
     if (ok == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Subscription updated'),
-          backgroundColor: AppColors.primary,
+        SnackBar(
+          content: const Text('Subscription updated'),
+          backgroundColor: AppColors.surfaceAlt,
         ),
       );
     }
@@ -234,67 +211,37 @@ class RecurringExpensesScreen extends ConsumerWidget {
   }
 }
 
-class _TotalCard extends StatelessWidget {
-  final AsyncValue<List<RecurringExpense>> asyncValue;
-
-  const _TotalCard({required this.asyncValue});
+/// Amber block: what the active rules cost a month, and which charge is next.
+class _TotalBlock extends StatelessWidget {
+  final List<RecurringExpense> rules;
+  const _TotalBlock({required this.rules});
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 0);
-    final (activeCount, total) = switch (asyncValue) {
-      AsyncData(:final value) => (value.activeCount, value.activeMonthlyTotal),
-      _ => (0, 0.0),
-    };
+    final money = NumberFormat.simpleCurrency(
+      locale: 'en_US',
+      decimalDigits: 0,
+    );
+    final active = rules.where((r) => r.isActive);
+    RecurringExpense? next;
+    DateTime? nextAt;
+    for (final r in active) {
+      final d = _nextDate(r);
+      if (d != null && (nextAt == null || d.isBefore(nextAt))) {
+        next = r;
+        nextAt = d;
+      }
+    }
+    final count = rules.activeCount;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Active monthly outflow',
-                  style: AppTextStyles.body.copyWith(
-                    color: Colors.white.withValues(alpha: 0.7),
-                    fontSize: 12,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  total > 0 ? '${money.format(total)} / mo' : '—',
-                  style: AppTextStyles.titleM.copyWith(
-                    color: Colors.white,
-                    fontSize: 22,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              '$activeCount active',
-              style: AppTextStyles.labelStrong.copyWith(
-                color: Colors.white,
-                fontSize: 11.5,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return ManageTotalBlock(
+      color: AppColors.categories['subscriptions']!.color,
+      label: 'Every month',
+      value: '${money.format(rules.activeMonthlyTotal)}/mo',
+      badge: '$count active',
+      caption: next == null
+          ? null
+          : 'Next: ${next.label} on ${DateFormat('MMM d').format(nextAt!)}',
     );
   }
 }
@@ -314,240 +261,48 @@ class _RuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
-    final categoryColor =
-        AppColors.categories[rule.categoryKey]?.color ?? AppColors.primary;
-    final categoryBg =
-        AppColors.categories[rule.categoryKey]?.bgTint ??
-        AppColors.primaryLight;
-
-    final cadence = _cadenceLabel(rule);
-    final nextDate = rule.isActive ? _nextDate(rule) : null;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x10000C22),
-            blurRadius: 14,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-            onTap: onEdit,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: categoryBg,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.autorenew_rounded,
-                      color: AppColors.inkOn(categoryColor),
-                      size: 22,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(rule.label, style: AppTextStyles.bodyStrong),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${money.format(rule.amount)} · $cadence',
-                          style: AppTextStyles.muted.copyWith(fontSize: 12),
-                        ),
-                        if (nextDate != null) ...[
-                          const SizedBox(height: 2),
-                          Text(
-                            'Next ${DateFormat('MMM d').format(nextDate)}',
-                            style: AppTextStyles.mutedSmall.copyWith(
-                              color: AppColors.inkMid,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (!rule.isActive)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Paused',
-                        style: AppTextStyles.mutedSmall.copyWith(
-                          color: AppColors.inkMid,
-                        ),
-                      ),
-                    ),
-                  Icon(Icons.chevron_right_rounded, color: AppColors.inkLight),
-                ],
-              ),
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.border, indent: 70),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onToggle,
-                  icon: Icon(
-                    rule.isActive
-                        ? Icons.pause_circle_outline
-                        : Icons.play_circle_outline,
-                    size: 18,
-                    color: AppColors.inkMid,
-                  ),
-                  label: Text(
-                    rule.isActive ? 'Pause' : 'Resume',
-                    style: AppTextStyles.label.copyWith(
-                      color: AppColors.inkMid,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onDelete,
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 18,
-                    color: AppColors.danger,
-                  ),
-                  label: Text(
-                    'Remove',
-                    style: AppTextStyles.label.copyWith(
-                      color: AppColors.danger,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    final money = NumberFormat.simpleCurrency(
+      locale: 'en_US',
+      decimalDigits: 2,
     );
-  }
+    final color =
+        AppColors.categories[rule.categoryKey]?.color ??
+        AppColors.categories['subscriptions']!.color;
+    final next = rule.isActive ? _nextDate(rule) : null;
 
-  static String _cadenceLabel(RecurringExpense rule) {
-    switch (rule.frequency) {
-      case RecurrenceFrequency.weekly:
-        return 'every week';
-      case RecurrenceFrequency.biweekly:
-        return 'every 2 weeks';
-      case RecurrenceFrequency.monthly:
-        return 'every month';
-      case RecurrenceFrequency.custom:
-        final n = rule.intervalDays ?? 0;
-        return 'every $n days';
-    }
-  }
-
-  static DateTime? _nextDate(RecurringExpense rule) {
-    try {
-      final now = DateTime.now();
-      return nextOccurrence(rule, DateTime(now.year, now.month, now.day));
-    } catch (_) {
-      return null;
-    }
-  }
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AppColors.primaryLight,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.autorenew_rounded,
-              color: AppColors.primary,
-              size: 26,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text('No recurring expenses yet', style: AppTextStyles.bodyStrong),
-          const SizedBox(height: 4),
-          Text(
-            'Add Netflix, Spotify, gym, or any subscription that posts on a schedule.',
-            textAlign: TextAlign.center,
-            style: AppTextStyles.body,
-          ),
-        ],
-      ),
+    return ManageItemCard(
+      icon: kCategoryIcons[rule.categoryKey] ?? Icons.autorenew_rounded,
+      color: color,
+      title: rule.label,
+      subtitle: '${money.format(rule.amount)} · ${_cadenceLabel(rule)}',
+      meta: next == null ? null : 'Next ${DateFormat('MMM d').format(next)}',
+      active: rule.isActive,
+      onTap: onEdit,
+      onToggle: onToggle,
+      onRemove: onDelete,
     );
   }
 }
 
-class _AddButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _AddButton({required this.onTap});
+String _cadenceLabel(RecurringExpense rule) {
+  switch (rule.frequency) {
+    case RecurrenceFrequency.weekly:
+      return 'every week';
+    case RecurrenceFrequency.biweekly:
+      return 'every 2 weeks';
+    case RecurrenceFrequency.monthly:
+      return 'every month';
+    case RecurrenceFrequency.custom:
+      final n = rule.intervalDays ?? 0;
+      return 'every $n days';
+  }
+}
 
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.primaryLight,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: AppColors.primaryInk.withValues(alpha: 0.35),
-              width: 1.5,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.add_rounded, size: 20, color: AppColors.primaryInk),
-              const SizedBox(width: 6),
-              Text(
-                'Add subscription',
-                style: AppTextStyles.labelStrong.copyWith(
-                  color: AppColors.primaryInk,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+DateTime? _nextDate(RecurringExpense rule) {
+  try {
+    final now = DateTime.now();
+    return nextOccurrence(rule, DateTime(now.year, now.month, now.day));
+  } catch (_) {
+    return null;
   }
 }

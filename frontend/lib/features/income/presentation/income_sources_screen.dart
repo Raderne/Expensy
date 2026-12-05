@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
-import '../../../core/widgets/collapsing_hero.dart';
-import '../../../core/widgets/header_back_button.dart';
+import '../../../core/widgets/manage_list.dart';
 import '../../dashboard/application/dashboard_controller.dart';
 import '../../profile/presentation/widgets/edit_sheet_shell.dart';
 import '../../recurring_confirmations/application/pending_occurrences_controller.dart';
@@ -24,120 +22,98 @@ class IncomeSourcesScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final incomeAsync = ref.watch(incomeControllerProvider);
-    final topInset = MediaQuery.paddingOf(context).top;
+    final sources = incomeAsync.value ?? const <RecurringIncome>[];
+    final money = NumberFormat.simpleCurrency(
+      locale: 'en_US',
+      decimalDigits: 0,
+    );
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        slivers: [
-          SliverCollapsingHero(
-            minHeight: topInset + 56,
-            // Sized to the expanded content (header + subtitle) plus headroom so
-            // the title clears the status bar; the collapsed bar (minHeight) is
-            // unaffected.
-            maxHeight: topInset + 132,
-            expanded: Padding(
-              padding: EdgeInsets.fromLTRB(
-                pageInsetOf(context),
-                topInset + 8,
-                pageInsetOf(context),
-                20,
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: ManageHeader(
+                title: 'Income sources',
+                addLabel: 'Add income source',
+                onAdd: () => _openAdd(context, ref),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _heroHeader(context, 'Income sources'),
-                  const SizedBox(height: 8),
-                  Text(
-                    'On payday we’ll ask you to confirm the income or postpone it.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.body.copyWith(
-                      color: Colors.white.withValues(alpha: 0.75),
-                      fontSize: 13,
-                    ),
+            ),
+            if (sources.isNotEmpty)
+              SliverToBoxAdapter(
+                child: ManageTotalBlock(
+                  color: AppColors.categories['travel']!.color,
+                  label: 'Monthly income',
+                  value: '${money.format(sources.activeMonthlyTotal)}/mo',
+                  badge:
+                      '${sources.activeCount} ${sources.activeCount == 1 ? 'source' : 'sources'}',
+                  caption:
+                      'On payday we’ll ask you to confirm the income or postpone it.',
+                ),
+              ),
+            incomeAsync.when(
+              loading: () => const SliverFillRemaining(
+                child: Center(
+                  child: CircularProgressIndicator(color: AppColors.accent),
+                ),
+              ),
+              error: (e, _) => SliverFillRemaining(
+                child: Center(
+                  child: TextButton(
+                    onPressed: () => ref.invalidate(incomeControllerProvider),
+                    child: const Text('Retry'),
                   ),
-                ],
+                ),
               ),
-            ),
-            collapsed: Padding(
-              padding: EdgeInsets.only(top: topInset, left: 18, right: 18),
-              child: SizedBox(
-                height: 56,
-                child: _heroHeader(context, 'Income sources'),
-              ),
-            ),
-          ),
-          incomeAsync.when(
-            loading: () => const SliverFillRemaining(
-              child: Center(
-                child: CircularProgressIndicator(color: AppColors.primary),
-              ),
-            ),
-            error: (e, _) => SliverFillRemaining(
-              child: Center(
-                child: TextButton(
-                  onPressed: () => ref.invalidate(incomeControllerProvider),
-                  child: const Text('Retry'),
+              data: (sources) => SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  pageInsetOf(context),
+                  12,
+                  pageInsetOf(context),
+                  28 + MediaQuery.paddingOf(context).bottom,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    if (sources.isEmpty)
+                      const ManageEmptyState(
+                        icon: Icons.payments_outlined,
+                        title: 'No income sources yet',
+                        body:
+                            'Add your salary or other regular pay. On payday we’ll ask you to confirm it.',
+                      )
+                    else
+                      ...sources.map(
+                        (s) => Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: ManageItemCard(
+                            icon: Icons.payments_outlined,
+                            color: AppColors.categories['travel']!.color,
+                            title: s.label,
+                            subtitle: '${money.format(s.amount)}/mo',
+                            meta: 'Paid on day ${s.dayOfMonth}',
+                            active: s.isActive,
+                            onTap: () => _openEdit(context, s),
+                            onToggle: () => _toggleActive(ref, s),
+                            onRemove: () => _confirmDelete(context, ref, s),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    ManageAddTile(
+                      label: 'Add income source',
+                      onTap: () => _openAdd(context, ref),
+                    ),
+                  ],
                 ),
               ),
             ),
-            data: (sources) => SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                pageInsetOf(context),
-                16,
-                pageInsetOf(context),
-                28,
-              ),
-              sliver: SliverList.list(
-                children: [
-                  if (sources.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(20),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Text(
-                        'No recurring income yet. Add your salary or other regular pay.',
-                        style: AppTextStyles.body.copyWith(
-                          color: AppColors.inkMid,
-                        ),
-                      ),
-                    )
-                  else
-                    ...sources.map(
-                      (s) => Padding(
-                        padding: const EdgeInsets.only(bottom: 10),
-                        child: _SourceCard(
-                          source: s,
-                          onEdit: () => _openEdit(context, s),
-                          onToggle: () => _toggleActive(ref, s),
-                          onDelete: () => _confirmDelete(context, ref, s),
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  _AddButton(onTap: () => _openAdd(context, ref)),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
-
-  /// Back button + centered title, shared by the expanded hero and the
-  /// collapsed bar so the title holds its position through the shrink.
-  Widget _heroHeader(BuildContext context, String title) => Row(
-    children: [
-      HeaderBackButton.onHero(onTap: () => context.pop()),
-      const Spacer(),
-      Text(title, style: AppTextStyles.titleM.copyWith(color: Colors.white)),
-      const Spacer(),
-      const SizedBox(width: 44),
-    ],
-  );
 
   Future<void> _openAdd(BuildContext context, WidgetRef ref) async {
     final ok = await showEditSheet<bool>(
@@ -166,9 +142,9 @@ class IncomeSourcesScreen extends ConsumerWidget {
     );
     if (ok == true && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Income source updated'),
-          backgroundColor: AppColors.primary,
+        SnackBar(
+          content: const Text('Income source updated'),
+          backgroundColor: AppColors.surfaceAlt,
         ),
       );
     }
@@ -244,174 +220,5 @@ class IncomeSourcesScreen extends ConsumerWidget {
         );
       }
     }
-  }
-}
-
-class _SourceCard extends StatelessWidget {
-  final RecurringIncome source;
-  final VoidCallback onEdit;
-  final VoidCallback onToggle;
-  final VoidCallback onDelete;
-
-  const _SourceCard({
-    required this.source,
-    required this.onEdit,
-    required this.onToggle,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 0);
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x10000C22),
-            blurRadius: 14,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-            onTap: onEdit,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: AppColors.successLight,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.payments_outlined,
-                      color: AppColors.success,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(source.label, style: AppTextStyles.bodyStrong),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${money.format(source.amount)}/mo · Day ${source.dayOfMonth}',
-                          style: AppTextStyles.muted.copyWith(fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!source.isActive)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.background,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'Paused',
-                        style: AppTextStyles.mutedSmall.copyWith(
-                          color: AppColors.inkMid,
-                        ),
-                      ),
-                    ),
-                  Icon(Icons.chevron_right_rounded, color: AppColors.inkLight),
-                ],
-              ),
-            ),
-          ),
-          Divider(height: 1, thickness: 1, color: AppColors.border, indent: 68),
-          Row(
-            children: [
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onToggle,
-                  icon: Icon(
-                    source.isActive
-                        ? Icons.pause_circle_outline
-                        : Icons.play_circle_outline,
-                    size: 18,
-                    color: AppColors.inkMid,
-                  ),
-                  label: Text(
-                    source.isActive ? 'Pause' : 'Resume',
-                    style: AppTextStyles.label.copyWith(
-                      color: AppColors.inkMid,
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: TextButton.icon(
-                  onPressed: onDelete,
-                  icon: const Icon(
-                    Icons.delete_outline,
-                    size: 18,
-                    color: AppColors.danger,
-                  ),
-                  label: Text(
-                    'Remove',
-                    style: AppTextStyles.label.copyWith(
-                      color: AppColors.danger,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AddButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _AddButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.primaryLight, width: 1.5),
-          ),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.add_rounded, size: 20, color: AppColors.primary),
-              const SizedBox(width: 6),
-              Text(
-                'Add income source',
-                style: AppTextStyles.labelStrong.copyWith(
-                  color: AppColors.primary,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

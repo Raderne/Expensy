@@ -63,7 +63,7 @@ class ProfileSettingsList extends ConsumerWidget {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(32),
-          child: CircularProgressIndicator(color: AppColors.primary),
+          child: CircularProgressIndicator(color: AppColors.accent),
         ),
       );
     }
@@ -76,27 +76,118 @@ class ProfileSettingsList extends ConsumerWidget {
       AsyncData(:final value) => value.summary.balance,
       _ => 0.0,
     };
-    final incomeSummary = switch (incomeAsync) {
-      AsyncData(:final value) when value.activeCount > 0 =>
-        '${value.activeCount} source${value.activeCount == 1 ? '' : 's'} · ${money.format(value.activeMonthlyTotal)}/mo',
-      _ => 'Not set',
+    final (incomeValue, incomeLabel) = switch (incomeAsync) {
+      AsyncData(:final value) when value.activeCount > 0 => (
+        '${money.format(value.activeMonthlyTotal)}/mo',
+        '${value.activeCount} income source${value.activeCount == 1 ? '' : 's'}',
+      ),
+      _ => ('Not set', 'Income sources'),
     };
-    final recurringSummary = switch (recurringAsync) {
-      AsyncData(:final value) when value.activeCount > 0 =>
-        '${value.activeCount} active · ${money.format(value.activeMonthlyTotal)}/mo',
-      _ => 'None set',
+    final (recurringValue, recurringLabel) = switch (recurringAsync) {
+      AsyncData(:final value) when value.activeCount > 0 => (
+        '${money.format(value.activeMonthlyTotal)}/mo',
+        '${value.activeCount} recurring',
+      ),
+      _ => ('None set', 'Recurring'),
     };
     final goals = ref.watch(goalsControllerProvider).value ?? const <Goal>[];
     final goalsSummary = goals.isEmpty
         ? 'Set a savings goal'
-        : '${goals.length} ${goals.length == 1 ? 'goal' : 'goals'} · ${money.format(goals.totalSaved)} saved';
+        : '${goals.length} ${goals.length == 1 ? 'goal' : 'goals'} · saved';
     final contactCount = ref.watch(contactsViewProvider).value?.length ?? 0;
     final peopleSummary = contactCount > 0
         ? '$contactCount ${contactCount == 1 ? 'person' : 'people'}'
         : 'Split bills with friends';
 
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _MoneyBlock(
+          label: 'Total balance',
+          value: money.format(lifetimeBalance),
+          color: AppColors.primary,
+          icon: Icons.account_balance_wallet_outlined,
+          wide: true,
+          onTap: () => _openEditOpeningBalance(context, user.openingBalance),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _MoneyBlock(
+                label: 'Monthly budget',
+                value: budgetAmount > 0
+                    ? '${money.format(budgetAmount)}/mo'
+                    : 'Not set',
+                color: AppColors.accent,
+                icon: Icons.savings_outlined,
+                onTap: () => _openEditBudget(context, budgetAmount),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _MoneyBlock(
+                label: goalsSummary,
+                value: goals.isEmpty ? 'Goals' : money.format(goals.totalSaved),
+                color: AppColors.categories['fun']!.color,
+                icon: Icons.flag_outlined,
+                onTap: () => context.push('/profile/goals'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _MoneyBlock(
+                label: recurringLabel,
+                value: recurringValue,
+                color: AppColors.categories['subscriptions']!.color,
+                icon: Icons.autorenew_rounded,
+                onTap: () => context.push('/profile/recurring-expenses'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _MoneyBlock(
+                label: incomeLabel,
+                value: incomeValue,
+                color: AppColors.categories['travel']!.color,
+                icon: Icons.payments_outlined,
+                onTap: () => context.push('/profile/income-sources'),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _DashedAction(
+          icon: Icons.add_rounded,
+          label: 'Add side income',
+          onTap: () => _openAddSideIncome(context),
+        ),
+        const SizedBox(height: 22),
+        SectionCard(
+          title: 'Sharing',
+          children: [
+            SettingsRow(
+              icon: Icons.group_outlined,
+              label: 'People',
+              value: peopleSummary,
+              onTap: () => context.push('/profile/contacts'),
+              route: '/profile/contacts',
+            ),
+            const SettingsDivider(),
+            SettingsRow(
+              icon: Icons.handshake_outlined,
+              label: 'Who owes me',
+              value: 'Split bills and repayments',
+              onTap: () => context.push('/shared'),
+              route: '/shared',
+            ),
+          ],
+        ),
+        const SizedBox(height: 18),
         SectionCard(
           title: 'Account',
           children: [
@@ -122,81 +213,9 @@ class ProfileSettingsList extends ConsumerWidget {
             ),
           ],
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 18),
         SectionCard(
-          title: 'Money',
-          children: [
-            SettingsRow(
-              icon: Icons.account_balance_wallet_outlined,
-              label: 'Total balance',
-              value: money.format(lifetimeBalance),
-              onTap: () =>
-                  _openEditOpeningBalance(context, user.openingBalance),
-            ),
-            const SettingsDivider(),
-            SettingsRow(
-              icon: Icons.savings_outlined,
-              label: 'Monthly budget',
-              value: budgetAmount > 0 ? money.format(budgetAmount) : 'Not set',
-              onTap: () => _openEditBudget(context, budgetAmount),
-            ),
-            const SettingsDivider(),
-            SettingsRow(
-              icon: Icons.flag_outlined,
-              label: 'Goals',
-              value: goalsSummary,
-              onTap: () => context.push('/profile/goals'),
-              route: '/profile/goals',
-            ),
-            const SettingsDivider(),
-            SettingsRow(
-              icon: Icons.autorenew_rounded,
-              label: 'Recurring expenses',
-              value: recurringSummary,
-              onTap: () => context.push('/profile/recurring-expenses'),
-              route: '/profile/recurring-expenses',
-            ),
-            const SettingsDivider(),
-            SettingsRow(
-              icon: Icons.payments_outlined,
-              label: 'Income sources',
-              value: incomeSummary,
-              onTap: () => context.push('/profile/income-sources'),
-              route: '/profile/income-sources',
-            ),
-            const SettingsDivider(),
-            SettingsRow(
-              icon: Icons.add_circle_outline_rounded,
-              label: 'Add side income',
-              value: 'Freelance, gifts, one-offs',
-              onTap: () => _openAddSideIncome(context),
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        SectionCard(
-          title: 'Shared',
-          children: [
-            SettingsRow(
-              icon: Icons.group_outlined,
-              label: 'People',
-              value: peopleSummary,
-              onTap: () => context.push('/profile/contacts'),
-              route: '/profile/contacts',
-            ),
-            const SettingsDivider(),
-            SettingsRow(
-              icon: Icons.handshake_outlined,
-              label: 'Who owes me',
-              value: 'Track split bills & repayments',
-              onTap: () => context.push('/shared'),
-              route: '/shared',
-            ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        SectionCard(
-          title: 'Widgets',
+          title: 'App',
           children: [
             SettingsRow(
               icon: Icons.widgets_outlined,
@@ -205,26 +224,15 @@ class ProfileSettingsList extends ConsumerWidget {
               onTap: () => context.push('/profile/widget-appearance'),
               route: '/profile/widget-appearance',
             ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        SectionCard(
-          title: 'About',
-          children: [
+            const SettingsDivider(),
+            _UpdateRow(state: updateState, version: appVersion),
+            const SettingsDivider(),
             SettingsRow(
               icon: Icons.help_outline_rounded,
               label: 'Help & feedback',
               value: 'github.com/Raderne',
               onTap: () => _showComingSoon(context),
             ),
-            const SettingsDivider(),
-            SettingsRow(
-              icon: Icons.info_outline_rounded,
-              label: 'App version',
-              value: appVersion != null ? 'v$appVersion' : '—',
-            ),
-            const SettingsDivider(),
-            _UpdateRow(state: updateState),
           ],
         ),
         const SizedBox(height: 18),
@@ -289,9 +297,9 @@ class ProfileSettingsList extends ConsumerWidget {
     );
     if (ok == true) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Budget updated'),
-          backgroundColor: AppColors.primary,
+        SnackBar(
+          content: const Text('Budget updated'),
+          backgroundColor: AppColors.surfaceAlt,
         ),
       );
     }
@@ -308,9 +316,9 @@ class ProfileSettingsList extends ConsumerWidget {
     );
     if (ok == true) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Balance updated'),
-          backgroundColor: AppColors.primary,
+        SnackBar(
+          content: const Text('Balance updated'),
+          backgroundColor: AppColors.surfaceAlt,
         ),
       );
     }
@@ -414,26 +422,19 @@ class SectionCard extends StatelessWidget {
           child: Text(
             title.toUpperCase(),
             style: AppTextStyles.muted.copyWith(
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
-              color: AppColors.inkMid,
+              letterSpacing: 0.6,
+              color: AppColors.inkLight,
             ),
           ),
         ),
-        Container(
-          decoration: BoxDecoration(
+        ClipRRect(
+          borderRadius: BorderRadius.circular(22),
+          child: ColoredBox(
             color: AppColors.surface,
-            borderRadius: BorderRadius.circular(18),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x10000C22),
-                blurRadius: 14,
-                offset: Offset(0, 3),
-              ),
-            ],
+            child: Column(children: children),
           ),
-          child: Column(children: children),
         ),
       ],
     );
@@ -482,10 +483,10 @@ class SettingsRow extends StatelessWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(11),
+                  color: AppColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: AppColors.primary, size: 18),
+                child: Icon(icon, color: AppColors.ink, size: 18),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -518,7 +519,7 @@ class SettingsRow extends StatelessWidget {
                   selected
                       ? Icons.chevron_left_rounded
                       : Icons.chevron_right_rounded,
-                  color: selected ? AppColors.primary : AppColors.inkLight,
+                  color: selected ? AppColors.ink : AppColors.inkLight,
                   size: 22,
                 ),
             ],
@@ -536,7 +537,7 @@ class SettingsDivider extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(left: 64),
-      child: Divider(height: 1, thickness: 1, color: AppColors.border),
+      child: Divider(height: 1, thickness: 1, color: AppColors.surfaceAlt),
     );
   }
 }
@@ -550,14 +551,15 @@ class _MutedTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppColors.background,
+        color: AppColors.surfaceAlt,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: AppTextStyles.mutedSmall.copyWith(
           color: AppColors.inkMid,
-          fontSize: 10.5,
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -568,7 +570,10 @@ class _MutedTag extends StatelessWidget {
 
 class _UpdateRow extends ConsumerWidget {
   final UpdateState state;
-  const _UpdateRow({required this.state});
+
+  /// Installed version, shown while no check is running.
+  final String? version;
+  const _UpdateRow({required this.state, required this.version});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -585,17 +590,17 @@ class _UpdateRow extends ConsumerWidget {
       ),
       UpdateAvailable(:final info) => (
         'v${info.version} available',
-        AppColors.primary,
+        AppColors.accent,
         () => showUpdateSheet(context, ref, info),
       ),
       UpdateDownloading(:final info, :final progress) => (
         'Downloading ${(progress * 100).toInt()}%',
-        AppColors.primary,
+        AppColors.accent,
         () => showUpdateSheet(context, ref, info),
       ),
       UpdateVerifying(:final info) => (
         'Verifying…',
-        AppColors.primary,
+        AppColors.accent,
         () => showUpdateSheet(context, ref, info),
       ),
       UpdateReadyToInstall(:final info) => (
@@ -605,11 +610,11 @@ class _UpdateRow extends ConsumerWidget {
       ),
       UpdateError() => (
         'Tap to retry',
-        AppColors.danger,
+        AppColors.dangerInk,
         () => ref.read(updateControllerProvider.notifier).checkForUpdate(),
       ),
       UpdateIdle() => (
-        'Tap to check',
+        version != null ? "You're on v$version · tap to check" : 'Tap to check',
         AppColors.inkMid,
         () => ref.read(updateControllerProvider.notifier).checkForUpdate(),
       ),
@@ -628,20 +633,20 @@ class _UpdateRow extends ConsumerWidget {
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(11),
+                  color: AppColors.surfaceAlt,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: state is UpdateChecking
                     ? const Padding(
                         padding: EdgeInsets.all(9),
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation(AppColors.primary),
+                          valueColor: AlwaysStoppedAnimation(AppColors.accent),
                         ),
                       )
-                    : const Icon(
+                    : Icon(
                         Icons.system_update_alt_rounded,
-                        color: AppColors.primary,
+                        color: AppColors.ink,
                         size: 18,
                       ),
               ),
@@ -697,26 +702,162 @@ class _SignOutButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.dangerLight, width: 1.5),
-          ),
+          height: 52,
           alignment: Alignment.center,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.logout_rounded,
-                size: 18,
-                color: AppColors.danger,
-              ),
+              Icon(Icons.logout_rounded, size: 18, color: AppColors.dangerInk),
               const SizedBox(width: 8),
               Text(
                 'Sign out',
                 style: AppTextStyles.labelStrong.copyWith(
-                  fontSize: 14.5,
-                  color: AppColors.danger,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.dangerInk,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Money blocks ────────────────────────────────────────────────────────────
+
+/// A money figure as a solid color block that opens where it is managed.
+class _MoneyBlock extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+  final IconData icon;
+  final bool wide;
+  final VoidCallback onTap;
+
+  const _MoneyBlock({
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.icon,
+    required this.onTap,
+    this.wide = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = AppColors.onFill(color);
+    final valueText = Text(
+      value,
+      maxLines: 1,
+      style: AppTextStyles.moneyDisplay(size: wide ? 34 : 20, color: fg),
+    );
+    final labelText = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyles.labelStrong.copyWith(
+        color: fg.withValues(alpha: 0.92),
+        fontSize: wide ? 13 : 12,
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: '$label, $value',
+      excludeSemantics: true,
+      child: Material(
+        color: color,
+        borderRadius: BorderRadius.circular(wide ? 24 : 22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(wide ? 24 : 22),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.all(wide ? 18 : 14),
+            child: wide
+                ? Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            labelText,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: valueText,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: fg, size: 26),
+                    ],
+                  )
+                : SizedBox(
+                    height: 76,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Icon(icon, color: fg, size: 20),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: valueText,
+                            ),
+                            labelText,
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _DashedAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Container(
+          height: 48,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.inkFaint, width: 1.5),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: AppColors.accent),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: AppTextStyles.labelStrong.copyWith(
+                  color: AppColors.accent,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],

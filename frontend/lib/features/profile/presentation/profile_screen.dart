@@ -29,7 +29,7 @@ class ProfileScreen extends ConsumerWidget {
 
     if (user == null) {
       return const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
+        child: CircularProgressIndicator(color: AppColors.accent),
       );
     }
 
@@ -37,7 +37,7 @@ class ProfileScreen extends ConsumerWidget {
       slivers: [
         SliverCollapsingHero(
           minHeight: topInset + 56,
-          maxHeight: topInset + 220,
+          maxHeight: topInset + 92,
           expanded: ProfileHeroContent(topInset: topInset, user: user),
           collapsed: _ProfileHeroCollapsed(topInset: topInset, name: user.name),
         ),
@@ -77,7 +77,7 @@ class _ProfileHeroCollapsed extends StatelessWidget {
             name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.titleM.copyWith(color: Colors.white),
+            style: AppTextStyles.titleM.copyWith(fontWeight: FontWeight.w800),
           ),
         ),
       ),
