@@ -10,7 +10,9 @@ import '../../../core/widgets/shimmer_box.dart';
 import '../application/analytics_controller.dart';
 import '../domain/analytics_breakdown.dart';
 import 'widgets/ai_insights_card.dart';
-import 'widgets/analytics_header_bar.dart';
+import '../application/analytics_insights_controller.dart';
+import 'widgets/analytics_header_bar.dart' show monthLabel;
+import 'widgets/analytics_hero.dart';
 import 'widgets/donut_chart.dart';
 import 'widgets/donut_legend.dart';
 import 'widgets/spending_bars.dart';
@@ -33,7 +35,7 @@ class AnalyticsScreen extends ConsumerWidget {
       loading: () => const _LoadingScaffold(),
       error: (e, _) => Column(
         children: [
-          const AnalyticsHeaderBar(),
+          const AnalyticsHero(),
           Expanded(child: AnalyticsErrorBody(onRetry: controller.refresh)),
         ],
       ),
@@ -43,7 +45,7 @@ class AnalyticsScreen extends ConsumerWidget {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            const SliverToBoxAdapter(child: AnalyticsHeaderBar()),
+            const SliverToBoxAdapter(child: AnalyticsHero()),
             if (state.data == null || state.data!.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -70,14 +72,22 @@ class AnalyticsScreen extends ConsumerWidget {
 
 // ─── Content (donut + legend, then bars) ─────────────────────────────────────
 
-class _Content extends StatelessWidget {
+class _Content extends ConsumerWidget {
   final AnalyticsBreakdown data;
   final bool loading;
 
   const _Content({required this.data, required this.loading});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Once a report exists for this month its headline is the most useful
+    // thing on the screen, so the AI card moves to the top; until then it
+    // waits at the bottom as an invitation.
+    final hasReport =
+        ref.watch(analyticsInsightsControllerProvider(data.month))?.hasValue ??
+        false;
+    final insights = AiInsightsCard(month: data.month);
+
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 180),
       opacity: loading ? 0.55 : 1.0,
@@ -86,6 +96,7 @@ class _Content extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (hasReport) ...[insights, const SizedBox(height: 18)],
             GlassCard(
               radius: 22,
               padding: const EdgeInsets.all(18),
@@ -105,8 +116,7 @@ class _Content extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
               child: SpendingBars(items: data.items),
             ),
-            const SizedBox(height: 18),
-            AiInsightsCard(month: data.month),
+            if (!hasReport) ...[const SizedBox(height: 18), insights],
           ],
         ),
       ),
@@ -123,7 +133,7 @@ class _LoadingScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Column(
       children: [
-        AnalyticsHeaderBar(),
+        AnalyticsHero(),
         Expanded(child: AnalyticsSkeletonBody()),
       ],
     );

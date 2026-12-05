@@ -36,7 +36,7 @@ class AnalyticsHeaderBar extends ConsumerWidget {
           if (state != null)
             _MonthChip(
               label: monthLabel(state.month),
-              onTap: () => _pickMonth(context, ref, state),
+              onTap: () => pickAnalyticsMonth(context, ref, state),
             )
           else
             const ShimmerBox(height: 34, width: 120, radius: 11),
@@ -44,20 +44,22 @@ class AnalyticsHeaderBar extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Future<void> _pickMonth(
-    BuildContext context,
-    WidgetRef ref,
-    AnalyticsState state,
-  ) async {
-    final picked = await showMonthPickerSheet(
-      context,
-      months: state.availableMonths,
-      selected: state.month,
-    );
-    if (picked != null && picked != state.month) {
-      await ref.read(analyticsControllerProvider.notifier).setMonth(picked);
-    }
+/// Opens the month sheet and switches analytics to the picked month. Shared
+/// by this bar and the compact `AnalyticsHero`.
+Future<void> pickAnalyticsMonth(
+  BuildContext context,
+  WidgetRef ref,
+  AnalyticsState state,
+) async {
+  final picked = await showMonthPickerSheet(
+    context,
+    months: state.availableMonths,
+    selected: state.month,
+  );
+  if (picked != null && picked != state.month) {
+    await ref.read(analyticsControllerProvider.notifier).setMonth(picked);
   }
 }
 

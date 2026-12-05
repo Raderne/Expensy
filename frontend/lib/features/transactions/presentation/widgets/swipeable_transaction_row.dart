@@ -33,6 +33,7 @@ class SwipeableTransactionRow extends StatelessWidget {
         label: transaction.category.label,
         note: transaction.note,
         amount: transaction.amount,
+        categoryKey: transaction.category.key,
         categoryAbbr: transaction.category.abbr,
         categoryColor: transaction.category.colorValue,
         categoryBg: transaction.category.bgTintValue,

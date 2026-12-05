@@ -7,6 +7,7 @@ import '../../../../core/models/category.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
+import '../../../../core/widgets/category_avatar.dart';
 import '../../../profile/presentation/widgets/edit_sheet_shell.dart';
 import 'add_edit_category_sheet.dart';
 
@@ -148,23 +149,14 @@ class _Tile extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              decoration: BoxDecoration(
-                color: selected ? Colors.white.withValues(alpha: 0.22) : bg,
-                borderRadius: BorderRadius.circular(9),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                category.abbr,
-                style: AppTextStyles.labelStrong.copyWith(
-                  fontSize: 10.5,
-                  color: selected
-                      ? AppColors.onFill(color)
-                      : AppColors.inkOn(color),
-                ),
-              ),
+            CategoryAvatar(
+              categoryKey: category.key,
+              abbr: category.abbr,
+              color: color,
+              bgTint: bg,
+              size: 30,
+              radius: 9,
+              onFill: selected,
             ),
             const SizedBox(height: 5),
             Text(
