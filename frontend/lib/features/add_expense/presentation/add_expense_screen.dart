@@ -528,14 +528,14 @@ class _SaveButton extends StatelessWidget {
                     height: 18,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation(Colors.white),
+                      valueColor: AlwaysStoppedAnimation(AppColors.onAccent),
                     ),
                   )
                 : Text(
                     'Save Expense',
                     style: AppTextStyles.labelStrong.copyWith(
                       fontSize: 15.5,
-                      color: Colors.white,
+                      color: AppColors.onAccent,
                     ),
                   ),
           ),

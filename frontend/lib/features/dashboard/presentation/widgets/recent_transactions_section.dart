@@ -21,7 +21,8 @@ class RecentTransactionsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GlassCard(
-      radius: 18,
+      radius: 28,
+      shadow: false,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -29,7 +30,12 @@ class RecentTransactionsSection extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 14, 8, 12),
             child: Row(
               children: [
-                Text('Recent activity', style: AppTextStyles.titleS),
+                Text(
+                  'Recent activity',
+                  style: AppTextStyles.titleM.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const Spacer(),
                 if (transactions.isNotEmpty)
                   _SeeAllButton(onTap: () => context.go('/transactions')),
@@ -39,20 +45,13 @@ class RecentTransactionsSection extends StatelessWidget {
           if (transactions.isEmpty)
             const _EmptyState()
           else
-            Divider(height: 1, thickness: 1, color: AppColors.border),
+            const SizedBox.shrink(),
           if (transactions.isNotEmpty)
             ...List.generate(transactions.length, (i) {
               final t = transactions[i];
               return Column(
                 children: [
                   _RecentTile(transaction: t),
-                  if (i != transactions.length - 1)
-                    Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: AppColors.border,
-                      indent: 72,
-                    ),
                 ],
               );
             }),
@@ -113,7 +112,7 @@ class _RecentTile extends StatelessWidget {
     return Opacity(
       opacity: t.pending ? 0.6 : 1,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
         child: Row(
           children: [
             CategoryAvatar(
@@ -212,9 +211,9 @@ class _EmptyState extends StatelessWidget {
                 color: AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.receipt_long_rounded,
-                color: AppColors.primary,
+                color: AppColors.primaryInk,
                 size: 26,
               ),
             ),
@@ -240,7 +239,7 @@ class _EmptyState extends StatelessWidget {
                   child: Text(
                     'Add your first expense',
                     style: AppTextStyles.labelStrong.copyWith(
-                      color: Colors.white,
+                      color: AppColors.onAccent,
                     ),
                   ),
                 ),

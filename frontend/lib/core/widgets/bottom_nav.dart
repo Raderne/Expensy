@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -23,17 +21,17 @@ extension NavTabPath on NavTab {
 /// presentations of the same navigation cannot drift apart.
 extension NavTabChrome on NavTab {
   IconData get icon => switch (this) {
-    NavTab.home => Icons.home_rounded,
+    NavTab.home => Icons.home_outlined,
     NavTab.add => Icons.add_rounded,
-    NavTab.transactions => Icons.receipt_long_rounded,
-    NavTab.analytics => Icons.pie_chart_rounded,
-    NavTab.profile => Icons.person_rounded,
+    NavTab.transactions => Icons.format_list_bulleted_rounded,
+    NavTab.analytics => Icons.pie_chart_outline_rounded,
+    NavTab.profile => Icons.person_outline_rounded,
   };
 
   String get label => switch (this) {
     NavTab.home => 'Home',
     NavTab.add => 'Add',
-    NavTab.transactions => 'List',
+    NavTab.transactions => 'Activity',
     NavTab.analytics => 'Stats',
     NavTab.profile => 'Me',
   };
@@ -48,10 +46,8 @@ const List<NavTab> kNavDestinations = [
   NavTab.profile,
 ];
 
-/// Frosted-glass tab bar with a centered, prominent orange FAB.
-///
-/// Rendered as a translucent blurred bar so the ambient background and scrolling
-/// content read through it (the host Scaffold uses `extendBody: true`).
+/// Floating pill tab bar with a lime add button in the middle. The host
+/// Scaffold uses `extendBody: true`, so content scrolls under the pill.
 class BottomNav extends StatelessWidget {
   final NavTab active;
   final ValueChanged<NavTab> onTap;
@@ -87,35 +83,46 @@ class BottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return ClipRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: c.background.withValues(alpha: 0.72),
-            border: Border(top: BorderSide(color: c.glassBorder, width: 0.8)),
-          ),
-          child: SafeArea(
-            top: false,
-            // Nav labels are already at the small end of the scale; letting the
-            // system font size run all the way up bursts the fixed-height bar.
-            // Clamp here (as Material does for its own nav bars) and let the
-            // label clip beyond that rather than throw a layout overflow.
-            child: MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.2,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceAround,
-                  children: [
-                    for (final tab in kNavDestinations.take(2))
-                      _NavItem(tab: tab, active: active, onTap: _switchTab),
-                    AddNavButton(onTap: _pressAdd, active: addActive),
-                    for (final tab in kNavDestinations.skip(2))
-                      _NavItem(tab: tab, active: active, onTap: _switchTab),
-                  ],
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 12),
+      // Nav labels are already at the small end of the scale; letting the
+      // system font size run all the way up bursts the fixed-height bar.
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.2,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Container(
+            height: 72,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              color: c.surfaceAlt,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: c.border),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x8C000000),
+                  blurRadius: 40,
+                  offset: Offset(0, 16),
                 ),
-              ),
+              ],
+            ),
+            child: Row(
+              children: [
+                for (final tab in kNavDestinations.take(2))
+                  Expanded(
+                    child: _NavItem(tab: tab, active: active, onTap: _switchTab),
+                  ),
+                Expanded(
+                  child: Center(
+                    child: AddNavButton(onTap: _pressAdd, active: addActive),
+                  ),
+                ),
+                for (final tab in kNavDestinations.skip(2))
+                  Expanded(
+                    child: _NavItem(tab: tab, active: active, onTap: _switchTab),
+                  ),
+              ],
             ),
           ),
         ),
@@ -140,7 +147,7 @@ class _NavItem extends StatelessWidget {
     final icon = tab.icon;
     final label = tab.label;
     final isActive = active == tab;
-    final color = isActive ? AppColors.primary : AppColors.inkLight;
+    final color = isActive ? AppColors.ink : AppColors.inkLight;
     return Semantics(
       button: true,
       selected: isActive,
@@ -152,26 +159,21 @@ class _NavItem extends StatelessWidget {
         onTap: () => onTap(tab),
         radius: 30,
         child: SizedBox(
-          width: 58,
           height: 56,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 4,
-                ),
+                width: 44,
+                height: 28,
                 decoration: BoxDecoration(
-                  color: isActive
-                      ? AppColors.primary.withValues(alpha: 0.14)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
+                  color: isActive ? AppColors.border : Colors.transparent,
+                  borderRadius: BorderRadius.circular(99),
                 ),
                 child: Icon(icon, size: 22, color: color),
               ),
-              const SizedBox(height: 3),
+              const SizedBox(height: 2),
               Flexible(
                 child: Text(
                   label,
@@ -179,7 +181,8 @@ class _NavItem extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.mutedSmall.copyWith(
                     color: color,
-                    fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                    fontSize: 11,
+                    fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
                   ),
                 ),
               ),
@@ -191,7 +194,7 @@ class _NavItem extends StatelessWidget {
   }
 }
 
-/// The orange "+" FAB. Shared with `AppNavRail`, which anchors it at the bottom
+/// The lime "+" add button. Shared with `AppNavRail`, which anchors it at the bottom
 /// of the rail rather than the centre of a bar.
 class AddNavButton extends StatelessWidget {
   final VoidCallback onTap;
@@ -209,18 +212,14 @@ class AddNavButton extends StatelessWidget {
         radius: 34,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          width: 58,
-          height: 58,
+          width: 54,
+          height: 54,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFFB8C3E), AppColors.accent],
-            ),
+            color: AppColors.accent,
+            borderRadius: BorderRadius.circular(18),
             boxShadow: [
               BoxShadow(
-                color: AppColors.accent.withValues(alpha: active ? 0.55 : 0.45),
+                color: AppColors.accent.withValues(alpha: active ? 0.4 : 0.28),
                 blurRadius: active ? 22 : 18,
                 offset: const Offset(0, 6),
               ),
@@ -228,11 +227,15 @@ class AddNavButton extends StatelessWidget {
             border: Border.all(
               color: active
                   ? Colors.white.withValues(alpha: 0.85)
-                  : Colors.white.withValues(alpha: 0.25),
+                  : Colors.transparent,
               width: active ? 2.5 : 1,
             ),
           ),
-          child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
+          child: const Icon(
+            Icons.add_rounded,
+            color: AppColors.onAccent,
+            size: 30,
+          ),
         ),
       ),
     );

@@ -155,7 +155,7 @@ class _PopupButton extends StatelessWidget {
           label,
           style: AppTextStyles.labelStrong.copyWith(
             fontSize: 14.5,
-            color: filled ? Colors.white : AppColors.inkMid,
+            color: filled ? AppColors.onAccent : AppColors.inkMid,
           ),
         ),
       ),

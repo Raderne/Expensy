@@ -7,9 +7,7 @@ import 'package:home_widget/home_widget.dart';
 import '../core/data/categories_repository.dart';
 import '../core/network/connectivity_service.dart';
 import '../core/sync/sync_engine.dart';
-import '../core/theme/app_colors.dart';
 import '../core/update/auto_update.dart';
-import '../core/theme/app_palette.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/sync_banner.dart';
 import '../core/widgets_home/home_widget_service.dart';
@@ -18,9 +16,7 @@ import '../features/analytics/application/analytics_controller.dart';
 import '../features/contacts/data/contacts_repository.dart';
 import '../features/dashboard/application/dashboard_controller.dart';
 import '../features/shared/application/owed_controller.dart';
-import '../features/settings/application/theme_controller.dart';
 import '../features/settings/application/widget_appearance_controller.dart';
-import '../features/settings/domain/app_theme_mode.dart';
 import '../features/transactions/application/transactions_controller.dart';
 import 'router.dart';
 
@@ -141,32 +137,10 @@ class _ExpensyAppState extends ConsumerState<ExpensyApp>
     });
 
     final router = ref.watch(routerProvider);
-    final mode = ref.watch(themeModeProvider);
-
-    // Keep the globally-active palette in sync with the brightness MaterialApp
-    // will actually resolve, BEFORE descendants build and read `AppColors.x`.
-    // System mode follows the phone; Dark is an explicit dark choice.
-    final systemBrightness =
-        WidgetsBinding.instance.platformDispatcher.platformBrightness;
-    AppColors.active = switch (mode) {
-      AppThemeMode.light => AppPalette.light,
-      AppThemeMode.dark => AppPalette.dark,
-      AppThemeMode.system =>
-        systemBrightness == Brightness.dark
-            ? AppPalette.dark
-            : AppPalette.light,
-    };
-
     return MaterialApp.router(
       title: 'Expensy',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      themeMode: switch (mode) {
-        AppThemeMode.system => ThemeMode.system,
-        AppThemeMode.light => ThemeMode.light,
-        AppThemeMode.dark => ThemeMode.dark,
-      },
+      theme: AppTheme.dark(),
       // App-wide offline/sync status bar above the navigator. Self-hides when
       // there's nothing to report.
       builder: (context, child) => Column(

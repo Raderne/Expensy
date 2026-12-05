@@ -66,15 +66,6 @@ class CategoryAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(radius),
-        // A soft bottom edge gives the solid tiles a little depth.
-        border: icon != null && !onFill
-            ? Border(
-                bottom: BorderSide(
-                  color: Colors.black.withValues(alpha: 0.10),
-                  width: 2,
-                ),
-              )
-            : null,
       ),
       alignment: Alignment.center,
       child: icon != null

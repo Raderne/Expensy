@@ -4,40 +4,33 @@ import 'package:google_fonts/google_fonts.dart';
 import 'app_colors.dart';
 import 'app_palette.dart';
 
-/// Builds the project [ThemeData] from design tokens.
+/// Builds the app's single (dark, Color Block) [ThemeData] from design tokens.
 class AppTheme {
   const AppTheme._();
 
-  static ThemeData light() => _build(Brightness.light, AppPalette.light);
-
-  static ThemeData dark() => _build(Brightness.dark, AppPalette.dark);
-
-  static ThemeData _build(Brightness brightness, AppPalette palette) {
-    final base = ThemeData(brightness: brightness, useMaterial3: true);
-    final colorScheme =
-        (brightness == Brightness.dark
-                ? const ColorScheme.dark()
-                : const ColorScheme.light())
-            .copyWith(
-              primary: AppColors.primary,
-              onPrimary: Colors.white,
-              secondary: AppColors.accent,
-              onSecondary: Colors.white,
-              surface: palette.surface,
-              onSurface: palette.ink,
-              error: AppColors.danger,
-              onError: Colors.white,
-            );
+  static ThemeData dark() {
+    const palette = AppPalette.dark;
+    final base = ThemeData(brightness: Brightness.dark, useMaterial3: true);
+    final colorScheme = const ColorScheme.dark().copyWith(
+      primary: AppColors.primary,
+      onPrimary: AppColors.onPrimary,
+      secondary: AppColors.accent,
+      onSecondary: AppColors.onAccent,
+      surface: palette.surface,
+      onSurface: palette.ink,
+      error: AppColors.danger,
+      onError: AppColors.onBlock,
+    );
 
     return base.copyWith(
       colorScheme: colorScheme,
       scaffoldBackgroundColor: palette.background,
-      textTheme: GoogleFonts.dmSansTextTheme(
+      textTheme: GoogleFonts.plusJakartaSansTextTheme(
         base.textTheme,
       ).apply(bodyColor: palette.ink, displayColor: palette.ink),
       dividerColor: palette.border,
       splashFactory: InkSparkle.splashFactory,
-      extensions: [palette],
+      extensions: const [palette],
     );
   }
 }

@@ -221,7 +221,7 @@ void main() {
       await tester.tap(
         find.descendant(
           of: find.byType(AppNavRail),
-          matching: find.text('List'),
+          matching: find.text('Activity'),
         ),
       );
       await tester.pumpAndSettle();

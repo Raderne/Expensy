@@ -45,6 +45,9 @@ class Category {
 
   Color get colorValue => AppColors.categories[key]?.color ?? _parseHex(color);
 
+  // The server's stored tint is a light-theme pastel; on the dark ground a
+  // custom category gets a dark wash of its own color instead.
   Color get bgTintValue =>
-      AppColors.categories[key]?.bgTint ?? _parseHex(bgTint);
+      AppColors.categories[key]?.bgTint ??
+      Color.alphaBlend(colorValue.withValues(alpha: 0.2), AppColors.surface);
 }

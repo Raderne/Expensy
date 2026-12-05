@@ -3,11 +3,11 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'app_colors.dart';
 
-/// DM Sans-based text styles. Sizes & weights mirror the design source.
+/// Plus Jakarta Sans text styles. Sizes & weights mirror the design source.
 ///
 /// These are getters (not const fields) so theme-variant colors resolve against
 /// the active palette on every access — a `Text(style: AppTextStyles.body)`
-/// picks up the right ink color in Light and Dark.
+/// picks up the palette ink color.
 @immutable
 class AppTextStyles {
   const AppTextStyles._();
@@ -18,7 +18,7 @@ class AppTextStyles {
     Color? color,
     double? height,
     double? letterSpacing,
-  }) => GoogleFonts.dmSans(
+  }) => GoogleFonts.plusJakartaSans(
     fontSize: size,
     fontWeight: weight,
     color: color ?? AppColors.ink,
@@ -26,7 +26,7 @@ class AppTextStyles {
     letterSpacing: letterSpacing,
   );
 
-  // Display / hero — sits on the blue hero gradient, so it stays white in
+  // Display / hero — sits on the violet hero block, so it stays white in
   // every theme.
   static TextStyle get heroAmount => _base(
     size: 36,
@@ -36,12 +36,12 @@ class AppTextStyles {
   );
 
   /// Display face for the one hero figure on a screen (balance, total saved,
-  /// analytics total). Bricolage Grotesque ExtraBold with tabular figures so
+  /// analytics total). Plus Jakarta Sans ExtraBold with tabular figures so
   /// digits don't shift as values animate. Use through `MoneyText`.
   static TextStyle moneyDisplay({
     double size = 38,
     Color color = Colors.white,
-  }) => GoogleFonts.bricolageGrotesque(
+  }) => GoogleFonts.plusJakartaSans(
     fontSize: size,
     fontWeight: FontWeight.w800,
     color: color,

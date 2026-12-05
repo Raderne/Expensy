@@ -1,8 +1,7 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/money_text.dart';
 import '../../domain/budget_pace.dart';
@@ -47,18 +46,14 @@ class BalanceCard extends StatelessWidget {
       detail = _StatBoxes(summary: summary, money: money);
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.13),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-          ),
-          child: wide
+    // The violet brand block: the one solid hero on Home.
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 20, 22, 20),
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: wide
               ? Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
@@ -75,22 +70,23 @@ class BalanceCard extends StatelessWidget {
                     detail,
                   ],
                 ),
-        ),
-      ),
     );
   }
 }
 
 // ── Shared bits ──────────────────────────────────────────────────────────────
 
+// 92% white keeps small text above 4.5:1 on the violet block.
 TextStyle get _eyebrow => AppTextStyles.mutedSmall.copyWith(
-  color: Colors.white.withValues(alpha: 0.62),
+  color: Colors.white.withValues(alpha: 0.92),
+  fontWeight: FontWeight.w700,
   letterSpacing: 0.9,
 );
 
 TextStyle get _onHeroMuted => AppTextStyles.mutedSmall.copyWith(
-  color: Colors.white.withValues(alpha: 0.78),
-  fontSize: 12,
+  color: Colors.white.withValues(alpha: 0.92),
+  fontSize: 12.5,
+  fontWeight: FontWeight.w600,
 );
 
 // ── Budget mode ──────────────────────────────────────────────────────────────
@@ -145,8 +141,8 @@ class _BudgetHeadline extends StatelessWidget {
           child: MoneyText(
             pace.left.abs(),
             style: AppTextStyles.moneyDisplay(
-              size: 40,
-              color: pace.isOver ? const Color(0xFFFFC9A8) : Colors.white,
+              size: 48,
+              color: pace.isOver ? const Color(0xFFFFD3C2) : Colors.white,
             ),
           ),
         ),
@@ -241,7 +237,7 @@ class _PaceBar extends StatelessWidget {
       builder: (context, c) {
         final w = c.maxWidth;
         return SizedBox(
-          height: 14,
+          height: 16,
           child: Stack(
             clipBehavior: Clip.none,
             alignment: Alignment.centerLeft,
@@ -249,7 +245,7 @@ class _PaceBar extends StatelessWidget {
               Container(
                 height: 8,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
+                  color: AppColors.onBlock.withValues(alpha: 0.28),
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
@@ -264,20 +260,18 @@ class _PaceBar extends StatelessWidget {
                   height: 8,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(99),
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFFB27F), Color(0xFFF56B1E)],
-                    ),
+                    color: Colors.white,
                   ),
                 ),
               ),
               // Even-pace marker.
               Positioned(
-                left: (w * pace.paceFraction - 1).clamp(0.0, w - 2),
+                left: (w * pace.paceFraction - 1.5).clamp(0.0, w - 3),
                 child: Container(
-                  width: 2,
-                  height: 14,
+                  width: 3,
+                  height: 16,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.accent,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -302,12 +296,15 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (tone) {
-      _ChipTone.good => (const Color(0xFFDCFCE7), const Color(0xFF166534)),
-      _ChipTone.warn => (const Color(0xFFFFEDD5), const Color(0xFF9A3412)),
-      _ChipTone.neutral => (Colors.white.withValues(alpha: 0.16), Colors.white),
+      _ChipTone.good => (AppColors.accent, AppColors.onAccent),
+      _ChipTone.warn => (AppColors.categories['food']!.color, AppColors.onBlock),
+      _ChipTone.neutral => (
+        AppColors.onBlock.withValues(alpha: 0.24),
+        Colors.white,
+      ),
     };
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(99),
@@ -323,8 +320,8 @@ class _Chip extends StatelessWidget {
             label,
             style: AppTextStyles.mutedSmall.copyWith(
               color: fg,
-              fontWeight: FontWeight.w600,
-              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              fontSize: 12,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -355,7 +352,7 @@ class _NetHeadline extends StatelessWidget {
           alignment: Alignment.centerLeft,
           child: MoneyText(
             summary.net,
-            style: AppTextStyles.moneyDisplay(size: 40),
+            style: AppTextStyles.moneyDisplay(size: 48),
           ),
         ),
         const SizedBox(height: 4),
@@ -411,8 +408,8 @@ class _StatBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(13),
+        color: AppColors.onBlock.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,8 +417,9 @@ class _StatBox extends StatelessWidget {
           Text(
             label,
             style: AppTextStyles.mutedSmall.copyWith(
-              color: Colors.white.withValues(alpha: 0.58),
-              fontSize: 10,
+              color: Colors.white.withValues(alpha: 0.92),
+              fontWeight: FontWeight.w700,
+              fontSize: 10.5,
               letterSpacing: 0.6,
             ),
           ),

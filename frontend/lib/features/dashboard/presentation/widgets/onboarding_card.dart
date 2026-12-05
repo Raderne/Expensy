@@ -90,7 +90,7 @@ class OnboardingCard extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.add_rounded,
-                        color: Colors.white,
+                        color: AppColors.onAccent,
                         size: 18,
                       ),
                       const SizedBox(width: 6),

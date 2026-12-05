@@ -20,7 +20,6 @@ import '../../goals/domain/goal.dart';
 import '../../income/application/income_controller.dart';
 import '../../income/presentation/widgets/add_side_income_sheet.dart';
 import '../../recurring_expenses/application/recurring_expenses_controller.dart';
-import '../../settings/application/theme_controller.dart';
 import 'widgets/change_password_sheet.dart';
 import 'widgets/edit_budget_sheet.dart';
 import 'widgets/edit_name_sheet.dart';
@@ -197,14 +196,14 @@ class ProfileSettingsList extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
         SectionCard(
-          title: 'Appearance',
+          title: 'Widgets',
           children: [
             SettingsRow(
-              icon: Icons.palette_outlined,
-              label: 'Theme & widgets',
-              value: ref.watch(themeModeProvider).label,
-              onTap: () => context.push('/profile/appearance'),
-              route: '/profile/appearance',
+              icon: Icons.widgets_outlined,
+              label: 'Home screen widgets',
+              value: 'Background, opacity, text color',
+              onTap: () => context.push('/profile/widget-appearance'),
+              route: '/profile/widget-appearance',
             ),
           ],
         ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/layout/breakpoints.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/hero_gradient.dart';
 import '../../../../core/widgets/shimmer_box.dart';
@@ -54,8 +55,9 @@ class DashboardHeroContent extends StatelessWidget {
                     Text(
                       greetingForNow(),
                       style: AppTextStyles.body.copyWith(
-                        color: Colors.white.withValues(alpha: 0.58),
+                        color: AppColors.inkLight,
                         fontSize: 13,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     const SizedBox(height: 1),
@@ -63,9 +65,11 @@ class DashboardHeroContent extends StatelessWidget {
                       name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.titleM.copyWith(
-                        color: Colors.white,
-                        letterSpacing: -0.4,
+                      style: AppTextStyles.titleL.copyWith(
+                        color: AppColors.ink,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.6,
                       ),
                     ),
                   ],
@@ -168,15 +172,19 @@ class DashboardAvatarPill extends StatelessWidget {
       button: true,
       label: 'Open profile',
       child: Material(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(13),
+        color: AppColors.accent,
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(13),
+          borderRadius: BorderRadius.circular(14),
           onTap: () => context.go('/profile'),
           child: const SizedBox(
-            width: 40,
-            height: 40,
-            child: Icon(Icons.person_rounded, color: Colors.white, size: 20),
+            width: 44,
+            height: 44,
+            child: Icon(
+              Icons.person_rounded,
+              color: AppColors.onAccent,
+              size: 22,
+            ),
           ),
         ),
       ),

@@ -1,115 +1,209 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/widgets/glass_card.dart';
 import '../../application/goals_controller.dart';
 import '../../domain/goal.dart';
 
-/// Compact savings-goals summary for the dashboard. Renders nothing until the
-/// user has at least one goal; taps through to the full Goals screen.
+/// Savings goals on the dashboard as a row of color blocks, no header.
+///
+/// - 1 goal: one wide block.
+/// - 2 goals: wide block + narrow block (the goal furthest from done is wide).
+/// - 3+ goals: three equal blocks — two goals and a "view more" block.
+///
+/// Every block taps through to the Goals screen. Renders nothing until the
+/// user has a goal.
 class GoalsSummaryCard extends ConsumerWidget {
   const GoalsSummaryCard({super.key});
+
+  static const double _height = 124;
+  static const double _gap = 10;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final goals = ref.watch(goalsControllerProvider).value ?? const <Goal>[];
     if (goals.isEmpty) return const SizedBox.shrink();
 
-    final money = NumberFormat.simpleCurrency(decimalDigits: 0);
-    // Show the goals furthest from done first — they need the most attention.
-    final preview = [...goals]..sort((a, b) => a.progress.compareTo(b.progress));
+    // Goals furthest from done first — they need the most attention.
+    final sorted = [...goals]..sort((a, b) => a.progress.compareTo(b.progress));
+
+    final List<Widget> blocks;
+    if (sorted.length > 2) {
+      blocks = [
+        Expanded(child: _GoalBlock(goal: sorted[0])),
+        const SizedBox(width: _gap),
+        Expanded(child: _GoalBlock(goal: sorted[1])),
+        const SizedBox(width: _gap),
+        Expanded(child: _MoreBlock(extra: sorted.length - 2)),
+      ];
+    } else {
+      blocks = [
+        Expanded(flex: 2, child: _GoalBlock(goal: sorted[0], wide: true)),
+        if (sorted.length == 2) ...[
+          const SizedBox(width: _gap),
+          Expanded(child: _GoalBlock(goal: sorted[1])),
+        ],
+      ];
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: GlassCard(
-        radius: 18,
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-        onTap: () => context.push('/profile/goals'),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Text('Savings goals', style: AppTextStyles.titleS),
-                const Spacer(),
-                Text(
-                  'View all →',
-                  style: AppTextStyles.label.copyWith(color: AppColors.accent),
-                ),
-                const SizedBox(width: 4),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${money.format(goals.totalSaved)} saved of ${money.format(goals.totalTarget)}',
-              style: AppTextStyles.muted.copyWith(fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            ...preview
-                .take(2)
-                .map((g) => Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: _MiniRow(goal: g),
-                    )),
-          ],
+      child: SizedBox(
+        height: _height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: blocks,
         ),
       ),
     );
   }
 }
 
-class _MiniRow extends StatelessWidget {
+/// Tappable rounded block that opens the Goals screen.
+class _Block extends StatelessWidget {
+  final Color color;
+  final String semanticLabel;
+  final Widget child;
+
+  const _Block({
+    required this.color,
+    required this.semanticLabel,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final br = BorderRadius.circular(24);
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: color,
+        borderRadius: br,
+        child: InkWell(
+          borderRadius: br,
+          onTap: () => context.push('/profile/goals'),
+          child: Padding(padding: const EdgeInsets.all(16), child: child),
+        ),
+      ),
+    );
+  }
+}
+
+class _GoalBlock extends StatelessWidget {
   final Goal goal;
-  const _MiniRow({required this.goal});
+  final bool wide;
+  const _GoalBlock({required this.goal, this.wide = false});
 
   @override
   Widget build(BuildContext context) {
     final color = goal.colorValue;
-    return Row(
-      children: [
-        Icon(goal.iconData, size: 16, color: color),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 90,
-          child: Text(
-            goal.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.label.copyWith(color: AppColors.ink),
+    final fg = AppColors.onFill(color);
+    final pct = Text(
+      '${goal.pct}%',
+      maxLines: 1,
+      style: AppTextStyles.moneyDisplay(size: wide ? 28 : 22, color: fg),
+    );
+    final name = Text(
+      goal.name,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppTextStyles.titleS.copyWith(
+        color: fg,
+        fontSize: wide ? 15 : 13,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+
+    return _Block(
+      color: color,
+      semanticLabel: '${goal.name}, ${goal.pct} percent saved',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(goal.iconData, size: 22, color: fg),
+              if (wide) ...[const Spacer(), pct],
+            ],
           ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: SizedBox(
-              height: 6,
-              child: Stack(
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(color: AppColors.glassBorder),
-                    child: const SizedBox.expand(),
+          if (wide)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                name,
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(3),
+                  child: LinearProgressIndicator(
+                    value: goal.progress.clamp(0.0, 1.0),
+                    minHeight: 6,
+                    color: fg,
+                    backgroundColor: fg.withValues(alpha: 0.15),
                   ),
-                  FractionallySizedBox(
-                    widthFactor: goal.progress.clamp(0.0, 1.0),
-                    heightFactor: 1,
-                    child: DecoratedBox(decoration: BoxDecoration(color: color)),
-                  ),
-                ],
-              ),
+                ),
+              ],
+            )
+          else
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(fit: BoxFit.scaleDown, child: pct),
+                name,
+              ],
             ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MoreBlock extends StatelessWidget {
+  final int extra;
+  const _MoreBlock({required this.extra});
+
+  @override
+  Widget build(BuildContext context) {
+    return _Block(
+      color: AppColors.surface,
+      semanticLabel: 'View all goals, $extra more',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Icon(
+            Icons.arrow_forward_rounded,
+            size: 22,
+            color: AppColors.accent,
           ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          '${goal.pct}%',
-          style: AppTextStyles.mutedSmall.copyWith(color: AppColors.inkMid),
-        ),
-      ],
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '+$extra',
+                style: AppTextStyles.moneyDisplay(
+                  size: 22,
+                  color: AppColors.ink,
+                ),
+              ),
+              Text(
+                'View more',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTextStyles.titleS.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

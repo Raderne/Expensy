@@ -91,13 +91,16 @@ class GlassCard extends StatelessWidget {
       child: inner,
     );
 
-    final glass = ClipRRect(
-      borderRadius: br,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-        child: body,
-      ),
-    );
+    // Flat cards (sigma 0) skip the costly backdrop pass entirely.
+    final glass = sigma <= 0
+        ? ClipRRect(borderRadius: br, child: body)
+        : ClipRRect(
+            borderRadius: br,
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+              child: body,
+            ),
+          );
 
     if (!shadow) return glass;
 
