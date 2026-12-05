@@ -28,6 +28,28 @@ remain on the [GitHub releases page](https://github.com/Raderne/Expensy/releases
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-05
+
+A new look: dark, bold color blocks, and faster ways to add and review spending.
+
+### Changed
+
+- Expensy now has one dark theme with bright color blocks. The light theme and the theme setting are gone.
+- Home leads with a violet card showing what you can still spend this month, a daily allowance, a pace bar and an **On pace** / **Over pace** badge.
+- Savings goals on Home are color blocks. With three or more goals, the third block opens the full list.
+- The bottom bar is a floating bar with labels, and the List tab is now called **Activity**.
+- Activity shows the month's spending and income under the title, a row of category chips to filter in one tap, and a total for each day.
+- Add Expense uses your phone's number keyboard. The amount block takes the color of the category you pick and shows what the expense leaves in your budget.
+- The Save button says what it will do, like **Save $23.40**, and stays just above the keyboard.
+- Stats shows your month's total with your budget share, and a block map where each category's size matches its share of spending.
+- Category colors are brighter, and Subscriptions is amber.
+- The app font is now Plus Jakarta Sans.
+
+### Removed
+
+- The on-screen number pad in Add Expense.
+- The Theme setting. **Home screen widgets** settings are now reached directly from Me.
+
 ## [1.7.3] - 2026-09-26
 
 A financial review you open from Stats, written from your own totals.
