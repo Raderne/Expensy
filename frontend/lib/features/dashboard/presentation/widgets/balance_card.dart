@@ -128,11 +128,29 @@ class _BudgetHeadline extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          pace.isOver ? 'OVER BUDGET BY' : 'LEFT TO SPEND IN $monthName',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: _eyebrow,
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                pace.isOver ? 'OVER BUDGET BY' : 'LEFT TO SPEND IN $monthName',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: _eyebrow,
+              ),
+            ),
+            const SizedBox(width: 8),
+            pace.onPace
+                ? const _Chip(
+                    icon: Icons.check_rounded,
+                    label: 'On pace',
+                    tone: _ChipTone.good,
+                  )
+                : const _Chip(
+                    icon: Icons.trending_up_rounded,
+                    label: 'Over pace',
+                    tone: _ChipTone.warn,
+                  ),
+          ],
         ),
         const SizedBox(height: 2),
         FittedBox(
@@ -202,24 +220,21 @@ class _PaceDetail extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
+        // One line, never wrapping: the collapsing hero has a fixed height, so a
+        // second chip row would push the greeting under the status bar.
+        Row(
           children: [
-            pace.onPace
-                ? const _Chip(
-                    icon: Icons.check_rounded,
-                    label: 'On pace',
-                    tone: _ChipTone.good,
-                  )
-                : const _Chip(
-                    icon: Icons.trending_up_rounded,
-                    label: 'Over pace',
-                    tone: _ChipTone.warn,
-                  ),
-            _Chip(label: 'Total balance ${whole.format(summary.balance)}'),
-            if (summary.income > 0)
-              _Chip(label: '+${whole.format(summary.income)} in'),
+            Flexible(
+              child: _Chip(
+                label: 'Total balance ${whole.format(summary.balance)}',
+              ),
+            ),
+            if (summary.income > 0) ...[
+              const SizedBox(width: 6),
+              Flexible(
+                child: _Chip(label: '+${whole.format(summary.income)} in'),
+              ),
+            ],
           ],
         ),
       ],
@@ -316,13 +331,17 @@ class _Chip extends StatelessWidget {
             Icon(icon, size: 13, color: fg),
             const SizedBox(width: 4),
           ],
-          Text(
-            label,
-            style: AppTextStyles.mutedSmall.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.mutedSmall.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],

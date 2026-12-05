@@ -146,7 +146,7 @@ class _DashboardContent extends StatelessWidget {
           // top padding and the greeting slides up behind the status bar. Give
           // it enough room to clear the inset. minHeight is unchanged, so the
           // collapsed bar doesn't gain any extra space.
-          maxHeight: topInset + 314,
+          maxHeight: topInset + 326,
           expanded: DashboardHeroContent(
             name: name,
             topInset: topInset,
