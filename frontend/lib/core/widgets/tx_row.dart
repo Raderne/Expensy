@@ -3,13 +3,23 @@ import 'package:intl/intl.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import 'category_avatar.dart';
+import 'money_text.dart';
 
-/// A single transaction row: tinted square avatar + label/note + signed amount.
+/// A single transaction row: category avatar + note/category + signed amount.
 /// Amount is positive for income (green) and negative for expense (ink).
+///
+/// The note leads when there is one ("Lunch"), since that's what people
+/// remember; the category name sits underneath. Without a note the category
+/// name is the title.
 class TxRow extends StatelessWidget {
+  /// Category name.
   final String label;
   final String? note;
   final double amount;
+
+  /// System category key (`food`, `shop`, …) — picks the icon.
+  final String categoryKey;
   final String categoryAbbr;
   final Color categoryColor;
   final Color categoryBg;
@@ -31,6 +41,7 @@ class TxRow extends StatelessWidget {
     required this.categoryAbbr,
     required this.categoryColor,
     required this.categoryBg,
+    this.categoryKey = '',
     this.note,
     this.pending = false,
     this.sharedOwedTotal = 0,
@@ -41,8 +52,10 @@ class TxRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIncome = amount >= 0;
     final money = NumberFormat.simpleCurrency(locale: 'en_US');
-    final sign = isIncome ? '+' : '-';
+    final sign = isIncome ? '+' : kMinus;
     final formatted = '$sign${money.format(amount.abs())}';
+    final hasNote = note != null && note!.trim().isNotEmpty;
+    final title = hasNote ? note!.trim() : label;
 
     return Opacity(
       opacity: pending ? 0.6 : 1,
@@ -50,18 +63,12 @@ class TxRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: categoryBg,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                categoryAbbr,
-                style: AppTextStyles.labelStrong.copyWith(color: categoryColor),
-              ),
+            CategoryAvatar(
+              categoryKey: categoryKey,
+              abbr: categoryAbbr,
+              color: categoryColor,
+              bgTint: categoryBg,
+              radius: 12,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -72,7 +79,7 @@ class TxRow extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          label,
+                          title,
                           style: AppTextStyles.bodyStrong,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -88,10 +95,10 @@ class TxRow extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (note != null && note!.isNotEmpty) ...[
+                  if (hasNote) ...[
                     const SizedBox(height: 2),
                     Text(
-                      note!,
+                      label,
                       style: AppTextStyles.muted,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -119,6 +126,7 @@ class TxRow extends StatelessWidget {
               formatted,
               style: AppTextStyles.bodyStrong.copyWith(
                 color: isIncome ? AppColors.success : AppColors.ink,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],

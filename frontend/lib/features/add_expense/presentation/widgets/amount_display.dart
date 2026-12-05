@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/models/category.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 
@@ -25,33 +26,54 @@ String _formatAmount(String raw) {
 class AmountDisplay extends StatelessWidget {
   final String value;
 
-  const AmountDisplay({super.key, required this.value});
+  /// The picked category. When set, the card takes on its color and the badge
+  /// names it, so the choice reads as confirmed at a glance.
+  final Category? category;
+
+  const AmountDisplay({super.key, required this.value, this.category});
 
   @override
   Widget build(BuildContext context) {
+    final cat = category;
+    final hue = cat?.colorValue;
+    final fill = hue == null
+        ? AppColors.primaryLight
+        : Color.alphaBlend(hue.withValues(alpha: 0.12), AppColors.surface);
+    final outline = hue == null
+        ? AppColors.border
+        : hue.withValues(alpha: 0.45);
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
-      child: Container(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: AppColors.primaryLight,
+          color: fill,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border, width: 1.2),
+          border: Border.all(color: outline, width: 1.2),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Label badge
-            Container(
+            // Label badge: "AMOUNT" until a category is picked, then its name.
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              constraints: const BoxConstraints(maxWidth: 120),
               decoration: BoxDecoration(
-                color: AppColors.primaryInk.withValues(alpha: 0.12),
+                color: hue ?? AppColors.primaryInk.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(7),
               ),
               child: Text(
-                'AMOUNT',
+                cat == null ? 'AMOUNT' : cat.label.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.muted.copyWith(
-                  color: AppColors.primaryInk,
+                  color: hue == null
+                      ? AppColors.primaryInk
+                      : AppColors.onFill(hue),
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 0.8,

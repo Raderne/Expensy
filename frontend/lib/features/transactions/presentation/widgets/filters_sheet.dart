@@ -353,7 +353,7 @@ class _Chip extends StatelessWidget {
           label,
           style: AppTextStyles.labelStrong.copyWith(
             fontSize: 13,
-            color: selected ? Colors.white : color,
+            color: selected ? AppColors.onFill(color) : AppColors.inkOn(color),
           ),
         ),
       ),

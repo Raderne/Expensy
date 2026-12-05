@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/money_text.dart';
 import '../../domain/analytics_breakdown.dart';
 
 /// Mirrors the SVG donut in `design/Expensy.html`:
@@ -75,9 +76,13 @@ class _DonutChartState extends State<DonutChart>
                   ),
                 ),
                 const SizedBox(height: 2),
-                Text(
-                  _formatCurrency(widget.data.total),
-                  style: AppTextStyles.titleM.copyWith(letterSpacing: -0.5),
+                MoneyText(
+                  widget.data.total,
+                  showCents: false,
+                  style: AppTextStyles.moneyDisplay(
+                    size: 24,
+                    color: AppColors.ink,
+                  ),
                 ),
               ],
             ),
@@ -86,17 +91,6 @@ class _DonutChartState extends State<DonutChart>
       ),
     );
   }
-}
-
-String _formatCurrency(double v) {
-  final whole = v.toStringAsFixed(0);
-  // Group thousands for readability without pulling in the intl package twice.
-  final buf = StringBuffer();
-  for (var i = 0; i < whole.length; i++) {
-    if (i != 0 && (whole.length - i) % 3 == 0) buf.write(',');
-    buf.write(whole[i]);
-  }
-  return '\$$buf';
 }
 
 class _DonutPainter extends CustomPainter {

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/data/categories_repository.dart';
 import '../../../core/layout/breakpoints.dart';
+import '../../../core/models/category.dart';
 import '../../../core/layout/expanded_add_pane.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -96,6 +97,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     });
 
     final amount = AmountInput.parse(state.amount);
+    Category? selectedCategory;
+    for (final c in categoriesAsync.value ?? const <Category>[]) {
+      if (c.id == state.categoryId) {
+        selectedCategory = c;
+        break;
+      }
+    }
 
     final categorySection = categoriesAsync.when(
       loading: () => const _CategorySkeleton(),
@@ -140,7 +148,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         color: AppColors.background,
         child: _EmbeddedLayout(
           header: header,
-          amountDisplay: AmountDisplay(value: state.amount),
+          amountDisplay: AmountDisplay(
+            value: state.amount,
+            category: selectedCategory,
+          ),
           categorySection: categorySection,
           note: _NoteField(onChanged: controller.setNote),
           numpad: numpad,
@@ -157,7 +168,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               children: [
                 header,
                 const SizedBox(height: 6),
-                AmountDisplay(value: state.amount),
+                AmountDisplay(
+                  value: state.amount,
+                  category: selectedCategory,
+                ),
                 const SizedBox(height: 6),
               ],
             ),
@@ -307,8 +321,17 @@ class _Header extends StatelessWidget {
         children: [
           HeaderBackButton.onSurface(onTap: onBack),
           const SizedBox(width: 4),
-          Text('Add Expense', style: AppTextStyles.titleM),
-          const Spacer(),
+          // Flexible so the title gives way (ellipsis) before the Split chip
+          // overflows in narrow panes or at large text sizes.
+          Expanded(
+            child: Text(
+              'Add Expense',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.titleM,
+            ),
+          ),
+          const SizedBox(width: 8),
           _SplitButton(
             enabled: splitEnabled,
             active: hasSplits,
@@ -336,38 +359,51 @@ class _SplitButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = enabled ? AppColors.primary : AppColors.inkFaint;
+    // Before an amount is entered the chip stays readable (inkLight on an
+    // outlined surface) rather than fading to near-invisible, so people can
+    // see that splitting exists.
+    final fg = enabled ? AppColors.primary : AppColors.inkLight;
     return Semantics(
       button: true,
       enabled: enabled,
       label: active ? 'Split expense, active' : 'Split expense',
+      excludeSemantics: true,
       child: Material(
-        color: enabled ? AppColors.primaryLight : AppColors.surface,
-        borderRadius: BorderRadius.circular(11),
+        color: AppColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(999),
+          side: BorderSide(
+            color: enabled
+                ? AppColors.primary.withValues(alpha: 0.35)
+                : AppColors.border,
+            width: 1.2,
+          ),
+        ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(11),
+          customBorder: const StadiumBorder(),
           onTap: enabled ? onTap : null,
-          child: SizedBox(
-            width: 40,
-            height: 40,
-            child: Stack(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 14, 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Center(
-                  child: Icon(Icons.call_split_rounded, size: 20, color: fg),
+                Icon(Icons.call_split_rounded, size: 18, color: fg),
+                const SizedBox(width: 6),
+                Text(
+                  'Split',
+                  style: AppTextStyles.labelStrong.copyWith(color: fg),
                 ),
-                if (enabled && active)
-                  Positioned(
-                    top: 9,
-                    right: 9,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.accent,
-                        shape: BoxShape.circle,
-                      ),
+                if (enabled && active) ...[
+                  const SizedBox(width: 6),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: const BoxDecoration(
+                      color: AppColors.accent,
+                      shape: BoxShape.circle,
                     ),
                   ),
+                ],
               ],
             ),
           ),

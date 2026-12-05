@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/category_avatar.dart';
 import '../../../../core/widgets/glass_card.dart';
+import '../../../../core/widgets/money_text.dart';
 import '../../domain/recent_transaction.dart';
 
 /// Recent activity, presented as a first-class dashboard card so it reads as a
@@ -103,8 +105,10 @@ class _RecentTile extends StatelessWidget {
     final t = transaction;
     final isIncome = t.amount >= 0;
     final money = NumberFormat.simpleCurrency(locale: 'en_US');
-    final formatted = '${isIncome ? '+' : '-'}${money.format(t.amount.abs())}';
-    final hasNote = t.note != null && t.note!.isNotEmpty;
+    final formatted = '${isIncome ? '+' : kMinus}${money.format(t.amount.abs())}';
+    final hasNote = t.note != null && t.note!.trim().isNotEmpty;
+    // Note first (what people remember), category underneath — same as List.
+    final title = hasNote ? t.note!.trim() : t.category.label;
 
     return Opacity(
       opacity: t.pending ? 0.6 : 1,
@@ -112,20 +116,11 @@ class _RecentTile extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: t.category.bgTintValue,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                t.category.abbr,
-                style: AppTextStyles.labelStrong.copyWith(
-                  color: t.category.colorValue,
-                ),
-              ),
+            CategoryAvatar(
+              categoryKey: t.category.key,
+              abbr: t.category.abbr,
+              color: t.category.colorValue,
+              bgTint: t.category.bgTintValue,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -136,7 +131,7 @@ class _RecentTile extends StatelessWidget {
                     children: [
                       Flexible(
                         child: Text(
-                          t.category.label,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: AppTextStyles.bodyStrong,
@@ -155,7 +150,7 @@ class _RecentTile extends StatelessWidget {
                   if (hasNote) ...[
                     const SizedBox(height: 2),
                     Text(
-                      t.note!,
+                      t.category.label,
                       style: AppTextStyles.muted,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -172,6 +167,7 @@ class _RecentTile extends StatelessWidget {
                   formatted,
                   style: AppTextStyles.bodyStrong.copyWith(
                     color: isIncome ? AppColors.success : AppColors.ink,
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
                 const SizedBox(height: 2),

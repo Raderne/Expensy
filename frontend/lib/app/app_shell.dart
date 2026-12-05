@@ -106,13 +106,15 @@ class _AppShellState extends ConsumerState<AppShell> {
     final addActive =
         isTwoPane && (showAdd || widget.location.startsWith('/transactions'));
 
-    // Compact heroes bleed under the status bar; the expanded header band does
-    // the same, except on Stats which has never had a gradient.
+    // Compact heroes bleed under the status bar (every tab now has one); the
+    // expanded header band does the same, except on Stats whose expanded
+    // header is still the flat AnalyticsHeaderBar.
     final hasHero = isTwoPane
         ? widget.active != NavTab.analytics
         : (widget.active == NavTab.home ||
               widget.active == NavTab.profile ||
-              widget.active == NavTab.transactions);
+              widget.active == NavTab.transactions ||
+              widget.active == NavTab.analytics);
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: hasHero

@@ -35,8 +35,12 @@ class DashboardCards extends StatelessWidget {
 
   List<Widget> children(BuildContext context) => [
     if (_isFirstRun) ...[const OnboardingCard(), const SizedBox(height: 14)],
-    BudgetCard(budget: state.summary.budget),
-    const SizedBox(height: 14),
+    // With a budget set, the hero already shows what's left and the pace
+    // bar; the card stays only as the "set a budget" prompt.
+    if (!state.summary.budget.isSet) ...[
+      BudgetCard(budget: state.summary.budget),
+      const SizedBox(height: 14),
+    ],
     const GoalsSummaryCard(),
     const UpcomingBillsCard(),
     const PostponedItemsCard(),

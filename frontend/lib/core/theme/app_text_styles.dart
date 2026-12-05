@@ -35,6 +35,21 @@ class AppTextStyles {
     letterSpacing: -0.5,
   );
 
+  /// Display face for the one hero figure on a screen (balance, total saved,
+  /// analytics total). Bricolage Grotesque ExtraBold with tabular figures so
+  /// digits don't shift as values animate. Use through `MoneyText`.
+  static TextStyle moneyDisplay({
+    double size = 38,
+    Color color = Colors.white,
+  }) => GoogleFonts.bricolageGrotesque(
+    fontSize: size,
+    fontWeight: FontWeight.w800,
+    color: color,
+    height: 1.05,
+    letterSpacing: -size * 0.03,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+
   static TextStyle get addAmount =>
       _base(size: 52, weight: FontWeight.w700, letterSpacing: -2);
 

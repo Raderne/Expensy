@@ -354,7 +354,7 @@ class _RuleCard extends StatelessWidget {
                     ),
                     child: Icon(
                       Icons.autorenew_rounded,
-                      color: categoryColor,
+                      color: AppColors.inkOn(categoryColor),
                       size: 22,
                     ),
                   ),
