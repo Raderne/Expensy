@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/glass_card.dart';
+import '../../../../core/widgets/money_text.dart';
 import '../../domain/date_grouping.dart';
 import 'swipeable_transaction_row.dart';
 
@@ -18,15 +20,33 @@ class DayGroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final total = group.transactions.fold<double>(0, (s, t) => s + t.amount);
+    final money = NumberFormat.simpleCurrency(locale: 'en_US');
+    final totalText =
+        '${total >= 0 ? '+' : kMinus}${money.format(total.abs())}';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(left: 2, bottom: 8),
-          child: Text(group.label, style: AppTextStyles.groupLabel),
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(group.label, style: AppTextStyles.groupLabel),
+              ),
+              Text(
+                totalText,
+                style: AppTextStyles.groupLabel.copyWith(
+                  letterSpacing: 0.4,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
         ),
         GlassCard(
-          radius: 16,
+          radius: 22,
+          shadow: false,
           strong: true,
           blur: 14,
           child: Column(
@@ -36,8 +56,8 @@ class DayGroupCard extends StatelessWidget {
                   Divider(
                     height: 1,
                     thickness: 1,
-                    indent: 68,
-                    color: AppColors.glassBorder,
+                    indent: 70,
+                    color: AppColors.surfaceAlt,
                   ),
                 SwipeableTransactionRow(
                   transaction: group.transactions[i],

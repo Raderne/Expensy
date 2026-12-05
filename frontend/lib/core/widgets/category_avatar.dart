@@ -53,7 +53,7 @@ class CategoryAvatar extends StatelessWidget {
 
     final Color fill;
     if (onFill) {
-      fill = Colors.white.withValues(alpha: 0.22);
+      fill = AppColors.onFill(color).withValues(alpha: 0.16);
     } else if (icon != null) {
       fill = color;
     } else {

@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
+import '../../../../core/data/categories_repository.dart';
 import '../../../../core/layout/breakpoints.dart';
+import '../../../../core/models/category.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/hero_gradient.dart';
+import '../../../../core/widgets/money_text.dart';
 import '../../../../core/widgets/shimmer_box.dart';
 import '../../application/month_nav_direction.dart';
 import '../../application/transactions_controller.dart';
 import 'filters_sheet.dart';
 import 'month_nav.dart';
 
-/// Title + filters + month navigator on the blue gradient.
+/// "Activity" title, month summary, filters, month navigator and the
+/// category chip row.
 ///
 /// Used as the compact screen's fixed hero *and* as the expanded shell's
 /// full-width destination header. Because it is the one place the month is
@@ -34,7 +39,7 @@ class TransactionsHeaderBar extends ConsumerWidget {
           pageInsetOf(context),
           topInset + 10,
           pageInsetOf(context),
-          18,
+          14,
         ),
         child: Column(
           children: [
@@ -44,11 +49,31 @@ class TransactionsHeaderBar extends ConsumerWidget {
                 // system font the title must give way to the filter button, not
                 // push it off the edge.
                 Expanded(
-                  child: Text(
-                    'Transactions',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTextStyles.titleL.copyWith(color: Colors.white),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Activity',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.titleL.copyWith(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                        ),
+                      ),
+                      if (state != null)
+                        Text(
+                          _summary(state),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.muted.copyWith(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.inkLight,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -64,10 +89,10 @@ class TransactionsHeaderBar extends ConsumerWidget {
                     ),
                   )
                 else
-                  const ShimmerBox(height: 38, width: 38, radius: 11),
+                  const ShimmerBox(height: 44, width: 44, radius: 14),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             if (state != null)
               MonthNav(
                 month: state.month,
@@ -84,10 +109,33 @@ class TransactionsHeaderBar extends ConsumerWidget {
                   child: ShimmerBox(height: 22, width: 148, radius: 6),
                 ),
               ),
+            if (state != null) ...[
+              const SizedBox(height: 12),
+              _CategoryChips(
+                selectedId: state.filters.categoryId,
+                onSelect: (id) {
+                  HapticFeedback.selectionClick();
+                  ref
+                      .read(transactionsControllerProvider.notifier)
+                      .applyFilters(
+                        state.filters.copyWith(
+                          categoryId: id,
+                          clearCategoryId: id == null,
+                        ),
+                      );
+                },
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  static String _summary(TransactionsState s) {
+    final money = NumberFormat.simpleCurrency(locale: 'en_US');
+    final spent = '$kMinus${money.format(s.expenses.abs())} spent';
+    return s.income > 0 ? '$spent · +${money.format(s.income)} in' : spent;
   }
 
   /// Records the direction (for the body's slide transition), fires a light
@@ -113,14 +161,14 @@ class _FilterButton extends StatelessWidget {
       button: true,
       label: active ? 'Filters, active' : 'Filters',
       child: Material(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(11),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: SizedBox(
-            width: 38,
-            height: 38,
+            width: 44,
+            height: 44,
             child: Stack(
               children: [
                 Center(
@@ -131,8 +179,8 @@ class _FilterButton extends StatelessWidget {
                 ),
                 if (active)
                   Positioned(
-                    top: 8,
-                    right: 8,
+                    top: 10,
+                    right: 10,
                     child: Container(
                       width: 8,
                       height: 8,
@@ -154,7 +202,7 @@ class _FilterButton extends StatelessWidget {
 class _FilterIconPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = Colors.white;
+    final paint = Paint()..color = AppColors.ink;
     void bar(double x, double y, double w) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -172,4 +220,101 @@ class _FilterIconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _FilterIconPainter oldDelegate) => false;
+}
+
+/// One-tap category filter: "All" plus every category, scrolling sideways.
+/// The selected chip is the lime block; the rest are dark with a color dot.
+class _CategoryChips extends ConsumerWidget {
+  final String? selectedId;
+  final ValueChanged<String?> onSelect;
+
+  const _CategoryChips({required this.selectedId, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final cats = ref.watch(categoriesViewProvider).value ?? const <Category>[];
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        // Bleed to the screen edges so chips scroll off-screen, not into a wall.
+        clipBehavior: Clip.none,
+        children: [
+          _Chip(
+            label: 'All',
+            selected: selectedId == null,
+            onTap: () => onSelect(null),
+          ),
+          for (final c in cats) ...[
+            const SizedBox(width: 8),
+            _Chip(
+              label: c.label,
+              dot: c.colorValue,
+              selected: c.id == selectedId,
+              onTap: () => onSelect(c.id == selectedId ? null : c.id),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  final String label;
+  final Color? dot;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _Chip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.dot,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = selected ? AppColors.onAccent : AppColors.ink;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Filter: $label',
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? AppColors.accent : AppColors.surface,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (dot != null) ...[
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      color: dot,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Text(
+                  label,
+                  style: AppTextStyles.labelStrong.copyWith(
+                    color: fg,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

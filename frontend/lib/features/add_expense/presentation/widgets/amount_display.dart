@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/models/category.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/category_avatar.dart';
 
 /// Formats a raw numeric string with thousand-separator commas.
 /// Preserves a trailing decimal point and any decimal digits as-is so the
@@ -19,94 +20,135 @@ String _formatAmount(String raw) {
   return '$formatted$decPart';
 }
 
-/// Compact single-row amount display.
+/// The amount as a solid color block: violet until a category is picked, then
+/// that category's color, so the choice reads as confirmed at a glance.
 ///
-/// Layout: [AMOUNT badge] | [$] [value right-aligned]
-/// Sits inside a full-width pill that matches the screen's 18 px side padding.
+/// Top row: the category badge (or "Pick a category"). Middle: the big amount.
+/// Bottom: [impact] — what this expense does to the month (optional).
 class AmountDisplay extends StatelessWidget {
   final String value;
-
-  /// The picked category. When set, the card takes on its color and the badge
-  /// names it, so the choice reads as confirmed at a glance.
   final Category? category;
 
-  const AmountDisplay({super.key, required this.value, this.category});
+  /// One line under the amount, e.g. "Leaves $1,826.01 · about $70 a day".
+  final String? impact;
+
+  const AmountDisplay({
+    super.key,
+    required this.value,
+    this.category,
+    this.impact,
+  });
 
   @override
   Widget build(BuildContext context) {
     final cat = category;
-    final hue = cat?.colorValue;
-    final fill = hue == null
-        ? AppColors.primaryLight
-        : Color.alphaBlend(hue.withValues(alpha: 0.12), AppColors.surface);
-    final outline = hue == null
-        ? AppColors.border
-        : hue.withValues(alpha: 0.45);
+    final fill = cat?.colorValue ?? AppColors.primary;
+    final fg = AppColors.onFill(fill);
+    final shown = value.isEmpty ? '0' : _formatAmount(value);
+    final dot = shown.indexOf('.');
+    final whole = dot >= 0 ? shown.substring(0, dot) : shown;
+    final cents = dot >= 0 ? shown.substring(dot) : '';
+    final dim = value.isEmpty ? 0.5 : 1.0;
+
+    TextStyle big(double size) => AppTextStyles.moneyDisplay(
+      size: size,
+      color: fg.withValues(alpha: dim),
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 220),
         curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
         decoration: BoxDecoration(
           color: fill,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: outline, width: 1.2),
+          borderRadius: BorderRadius.circular(28),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Label badge: "AMOUNT" until a category is picked, then its name.
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              constraints: const BoxConstraints(maxWidth: 120),
-              decoration: BoxDecoration(
-                color: hue ?? AppColors.primaryInk.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(7),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
+                    decoration: BoxDecoration(
+                      color: fg.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          cat == null
+                              ? Icons.touch_app_rounded
+                              : kCategoryIcons[cat.key] ?? Icons.label_rounded,
+                          size: 14,
+                          color: fg,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            cat?.label ?? 'Pick a category',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.labelStrong.copyWith(
+                              color: fg,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  'Today',
+                  style: AppTextStyles.label.copyWith(
+                    color: fg,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Semantics(
+              label: 'Amount \$${value.isEmpty ? '0' : value}',
+              liveRegion: true,
+              excludeSemantics: true,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text('\$', style: big(32)),
+                    const SizedBox(width: 2),
+                    Text(whole, style: big(60)),
+                    Text(cents, style: big(32)),
+                  ],
+                ),
               ),
-              child: Text(
-                cat == null ? 'AMOUNT' : cat.label.toUpperCase(),
+            ),
+            if (impact != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                impact!,
+                textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppTextStyles.muted.copyWith(
-                  color: hue == null
-                      ? AppColors.primaryInk
-                      : AppColors.onFill(hue),
-                  fontSize: 10,
+                style: AppTextStyles.label.copyWith(
+                  color: fg,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
-            // Divider
-            Container(width: 1, height: 28, color: AppColors.border),
-            const SizedBox(width: 12),
-            // Currency symbol
-            Text(
-              '\$',
-              style: AppTextStyles.body.copyWith(
-                color: AppColors.inkLight,
-                fontSize: 19,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-            const SizedBox(width: 3),
-            // Amount value — right-aligned, formatted with thousand separators
-            Expanded(
-              child: Text(
-                _formatAmount(value),
-                textAlign: TextAlign.right,
-                style: AppTextStyles.titleL.copyWith(
-                  fontSize: 34,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -1,
-                  color: AppColors.ink,
-                ),
-              ),
-            ),
+            ],
           ],
         ),
       ),

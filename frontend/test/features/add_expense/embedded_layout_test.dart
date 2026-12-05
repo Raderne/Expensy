@@ -34,7 +34,7 @@ void main() {
   testWidgets('Save and the numpad are pinned inside the pane', (tester) async {
     await _pumpPane(tester);
 
-    final save = find.text('Save Expense');
+    final save = find.byKey(const Key('add-expense-save'));
     expect(save, findsOneWidget);
     expect(find.byType(Numpad), findsOneWidget);
 
@@ -63,7 +63,7 @@ void main() {
     // Tabletop posture halves the height.
     await _pumpPane(tester, size: const Size(333, 400));
 
-    final saveRect = tester.getRect(find.text('Save Expense'));
+    final saveRect = tester.getRect(find.byKey(const Key('add-expense-save')));
     expect(saveRect.bottom, lessThanOrEqualTo(400));
   });
 }

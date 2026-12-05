@@ -68,7 +68,7 @@ class TxRow extends StatelessWidget {
               abbr: categoryAbbr,
               color: categoryColor,
               bgTint: categoryBg,
-              radius: 12,
+              radius: 14,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -80,7 +80,10 @@ class TxRow extends StatelessWidget {
                       Flexible(
                         child: Text(
                           title,
-                          style: AppTextStyles.bodyStrong,
+                          style: AppTextStyles.bodyStrong.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -125,6 +128,8 @@ class TxRow extends StatelessWidget {
             Text(
               formatted,
               style: AppTextStyles.bodyStrong.copyWith(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
                 color: isIncome ? AppColors.success : AppColors.ink,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),

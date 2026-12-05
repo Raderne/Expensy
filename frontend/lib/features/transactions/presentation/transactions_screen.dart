@@ -11,7 +11,6 @@ import '../application/transactions_controller.dart';
 import '../data/transactions_repository.dart';
 import '../domain/date_grouping.dart';
 import 'widgets/day_group_card.dart';
-import 'widgets/summary_row.dart';
 import 'widgets/transactions_header_bar.dart';
 
 /// Compact (phone / folded) Transactions: the hero header above the month body.
@@ -198,21 +197,7 @@ class _MonthBodyState extends State<_MonthBody> {
               child: InlineTransactionsError(onRetry: widget.onRetry),
             )
           else ...[
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                pageInsetOf(context),
-                16,
-                pageInsetOf(context),
-                4,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: SummaryRow(
-                  income: state.income,
-                  expenses: state.expenses,
-                  net: state.net,
-                ),
-              ),
-            ),
+            const SliverToBoxAdapter(child: SizedBox(height: 8)),
             if (groups.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
@@ -263,22 +248,10 @@ class _BodySkeleton extends StatelessWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(
                 pageInsetOf(context),
-                16,
+                20,
                 pageInsetOf(context),
-                14,
+                0,
               ),
-              child: const Row(
-                children: [
-                  Expanded(child: ShimmerBox(height: 80, radius: 16)),
-                  SizedBox(width: 8),
-                  Expanded(child: ShimmerBox(height: 80, radius: 16)),
-                  SizedBox(width: 8),
-                  Expanded(child: ShimmerBox(height: 80, radius: 16)),
-                ],
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: pageInsetOf(context)),
               child: const SkeletonDayGroup(rows: 3),
             ),
             Padding(

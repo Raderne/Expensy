@@ -131,46 +131,72 @@ class _Tile extends StatelessWidget {
     final color = category.colorValue;
     final bg = category.bgTintValue;
 
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: selected ? color : AppColors.surface,
-          border: Border.all(
-            color: selected ? color : AppColors.border,
-            width: 2,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: category.label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: selected ? color : AppColors.surface,
+            borderRadius: BorderRadius.circular(18),
           ),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CategoryAvatar(
-              categoryKey: category.key,
-              abbr: category.abbr,
-              color: color,
-              bgTint: bg,
-              size: 30,
-              radius: 9,
-              onFill: selected,
-            ),
-            const SizedBox(height: 5),
-            Text(
-              category.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: AppTextStyles.label.copyWith(
-                fontSize: 11,
-                height: 1.1,
-                color: selected ? AppColors.onFill(color) : AppColors.inkMid,
+          child: Stack(
+            children: [
+              Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CategoryAvatar(
+                      categoryKey: category.key,
+                      abbr: category.abbr,
+                      color: color,
+                      bgTint: bg,
+                      size: 30,
+                      radius: 9,
+                      onFill: selected,
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      category.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.label.copyWith(
+                        fontSize: 12,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? AppColors.onFill(color)
+                            : AppColors.ink,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              // Selection isn't told by color alone: a check marks the pick.
+              if (selected)
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: AppColors.onFill(color),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(Icons.check_rounded, size: 12, color: color),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -190,9 +216,8 @@ class _MoreTile extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border.all(color: AppColors.border, width: 2),
-          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.inkFaint, width: 1.5),
+          borderRadius: BorderRadius.circular(18),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -200,23 +225,16 @@ class _MoreTile extends StatelessWidget {
             Container(
               width: 30,
               height: 30,
-              decoration: BoxDecoration(
-                color: AppColors.primaryLight,
-                borderRadius: BorderRadius.circular(9),
-              ),
               alignment: Alignment.center,
-              child: const Icon(
-                Icons.add_rounded,
-                size: 16,
-                color: AppColors.primary,
-              ),
+              child: Icon(Icons.add_rounded, size: 20, color: AppColors.inkMid),
             ),
             const SizedBox(height: 5),
             Text(
               'More',
               style: AppTextStyles.label.copyWith(
-                fontSize: 11,
+                fontSize: 12,
                 height: 1.1,
+                fontWeight: FontWeight.w700,
                 color: AppColors.inkMid,
               ),
             ),

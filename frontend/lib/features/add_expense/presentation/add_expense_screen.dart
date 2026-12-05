@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/data/categories_repository.dart';
 import '../../../core/layout/breakpoints.dart';
@@ -10,7 +11,9 @@ import '../../../core/layout/expanded_add_pane.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/system_overlays.dart';
-import '../../../core/widgets/header_back_button.dart';
+import '../../../core/widgets/money_text.dart';
+import '../../dashboard/application/dashboard_controller.dart';
+import '../../dashboard/domain/budget_pace.dart';
 import '../../dashboard/domain/recent_transaction.dart';
 import '../application/add_expense_controller.dart';
 import '../domain/amount_input.dart';
@@ -118,6 +121,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       ),
     );
 
+    // What this expense does to the month, when a budget is set.
+    String? impact;
+    final budget = ref.watch(dashboardViewProvider).value?.summary.budget;
+    if (budget != null && budget.isSet) {
+      final pace = BudgetPace.of(budget, DateTime.now());
+      final left = pace.left - amount;
+      final money = NumberFormat.simpleCurrency(locale: 'en_US');
+      if (left < 0) {
+        impact = 'This puts you ${money.format(-left)} over budget';
+      } else if (amount > 0) {
+        final days = pace.daysAfterToday + 1; // today still counts
+        impact =
+            'Leaves ${money.format(left)} · about '
+            '${formatMoney(left / days, decimalDigits: 0)} a day';
+      } else {
+        impact = '${money.format(left)} left this month';
+      }
+    }
+
     final header = _Header(
       onBack: _dismiss,
       splitEnabled: amount > 0,
@@ -137,6 +159,11 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     );
 
     final saveButton = _SaveButton(
+      label: amount <= 0
+          ? 'Enter an amount'
+          : state.categoryId == null
+          ? 'Pick a category'
+          : 'Save ${formatMoney(amount)}',
       enabled: state.canSave,
       saving: state.saving,
       error: state.error,
@@ -151,6 +178,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
           amountDisplay: AmountDisplay(
             value: state.amount,
             category: selectedCategory,
+            impact: impact,
           ),
           categorySection: categorySection,
           note: _NoteField(onChanged: controller.setNote),
@@ -171,8 +199,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                 AmountDisplay(
                   value: state.amount,
                   category: selectedCategory,
+                  impact: impact,
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 14),
               ],
             ),
           ),
@@ -227,8 +256,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 ///
 /// The fullscreen modal is one long scroll, which in a ~330 dp pane left Save
 /// stranded mid-column with a few hundred dp of empty space beneath it. Here
-/// the amount is pinned at the top and the numpad and Save are pinned at the
-/// bottom, so the button never moves and the scroll region — the part whose
+/// the numpad and Save are pinned at the bottom, so the button never moves and the scroll region — the part whose
 /// height actually varies — absorbs whatever is left over.
 class _EmbeddedLayout extends StatelessWidget {
   final Widget header;
@@ -257,19 +285,29 @@ class _EmbeddedLayout extends StatelessWidget {
       children: [
         header,
         const SizedBox(height: 4),
-        amountDisplay,
-        const SizedBox(height: 6),
         Expanded(
+          // The amount block scrolls with the middle section: pinned, it left
+          // too little room in a short (tabletop) pane for numpad + Save.
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(inset, 0, inset, 8),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _SectionLabel(text: 'CATEGORY'),
-                categorySection,
-                const SizedBox(height: 12),
-                const _SectionLabel(text: 'NOTE'),
-                note,
+                amountDisplay,
+                const SizedBox(height: 14),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: inset),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _SectionLabel(text: 'CATEGORY'),
+                      categorySection,
+                      const SizedBox(height: 12),
+                      const _SectionLabel(text: 'NOTE'),
+                      note,
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -319,16 +357,41 @@ class _Header extends StatelessWidget {
       ),
       child: Row(
         children: [
-          HeaderBackButton.onSurface(onTap: onBack),
-          const SizedBox(width: 4),
-          // Flexible so the title gives way (ellipsis) before the Split chip
+          Semantics(
+            button: true,
+            label: 'Close',
+            excludeSemantics: true,
+            child: Material(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: onBack,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 22,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          // Expanded so the title gives way (ellipsis) before the Split chip
           // overflows in narrow panes or at large text sizes.
           Expanded(
             child: Text(
-              'Add Expense',
+              'New expense',
               maxLines: 1,
+              textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
-              style: AppTextStyles.titleM,
+              style: AppTextStyles.titleM.copyWith(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -362,7 +425,7 @@ class _SplitButton extends StatelessWidget {
     // Before an amount is entered the chip stays readable (inkLight on an
     // outlined surface) rather than fading to near-invisible, so people can
     // see that splitting exists.
-    final fg = enabled ? AppColors.primary : AppColors.inkLight;
+    final fg = enabled ? AppColors.ink : AppColors.inkLight;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -373,9 +436,7 @@ class _SplitButton extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(999),
           side: BorderSide(
-            color: enabled
-                ? AppColors.primary.withValues(alpha: 0.35)
-                : AppColors.border,
+            color: enabled ? AppColors.inkFaint : AppColors.border,
             width: 1.2,
           ),
         ),
@@ -383,7 +444,7 @@ class _SplitButton extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: enabled ? onTap : null,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 9, 14, 9),
+            padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -447,28 +508,31 @@ class _NoteField extends StatelessWidget {
       onChanged: onChanged,
       maxLength: 140,
       maxLines: 1,
-      style: AppTextStyles.body.copyWith(color: AppColors.ink, fontSize: 13.5),
+      style: AppTextStyles.bodyStrong.copyWith(fontSize: 15),
       decoration: InputDecoration(
         counterText: '',
         hintText: 'What was this for?',
-        hintStyle: AppTextStyles.body.copyWith(color: AppColors.inkLight),
+        hintStyle: AppTextStyles.body.copyWith(
+          color: AppColors.inkLight,
+          fontSize: 15,
+        ),
         filled: true,
         fillColor: AppColors.surface,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 13,
-          vertical: 11,
+          horizontal: 14,
+          vertical: 16,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.border, width: 1.5),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: AppColors.border, width: 1.5),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
         ),
       ),
     );
@@ -478,12 +542,14 @@ class _NoteField extends StatelessWidget {
 // ─── Save button ─────────────────────────────────────────────────────────────
 
 class _SaveButton extends StatelessWidget {
+  final String label;
   final bool enabled;
   final bool saving;
   final String? error;
   final VoidCallback onTap;
 
   const _SaveButton({
+    required this.label,
     required this.enabled,
     required this.saving,
     required this.error,
@@ -503,41 +569,53 @@ class _SaveButton extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        GestureDetector(
-          onTap: enabled ? onTap : null,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(
-              color: enabled ? AppColors.accent : AppColors.inkFaint,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: enabled
-                  ? [
-                      BoxShadow(
-                        color: AppColors.accent.withValues(alpha: 0.27),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
+        Semantics(
+          key: const Key('add-expense-save'),
+          button: true,
+          enabled: enabled,
+          child: GestureDetector(
+            onTap: enabled ? onTap : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              height: 58,
+              decoration: BoxDecoration(
+                color: enabled ? AppColors.accent : AppColors.surfaceAlt,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              alignment: Alignment.center,
+              child: saving
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation(AppColors.onAccent),
                       ),
-                    ]
-                  : null,
+                    )
+                  : Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (enabled) ...[
+                          const Icon(
+                            Icons.check_rounded,
+                            size: 20,
+                            color: AppColors.onAccent,
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Text(
+                          label,
+                          style: AppTextStyles.labelStrong.copyWith(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: enabled
+                                ? AppColors.onAccent
+                                : AppColors.inkLight,
+                          ),
+                        ),
+                      ],
+                    ),
             ),
-            alignment: Alignment.center,
-            child: saving
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      valueColor: AlwaysStoppedAnimation(AppColors.onAccent),
-                    ),
-                  )
-                : Text(
-                    'Save Expense',
-                    style: AppTextStyles.labelStrong.copyWith(
-                      fontSize: 15.5,
-                      color: AppColors.onAccent,
-                    ),
-                  ),
           ),
         ),
       ],
