@@ -11,8 +11,7 @@ import '../../domain/analytics_breakdown.dart';
 /// On an expanded window this is the *only* breakdown on screen — the donut's
 /// legend is dropped there because it showed a strict subset of what these rows
 /// already show — so the rows double as the filter control for the companion
-/// transactions pane. Same [selectedCategoryId] / [onSelect] contract as
-/// `DonutLegend`, which keeps the compact and expanded behaviour interchangeable.
+/// transactions pane. Takes [selectedCategoryId] / [onSelect] for that.
 class SpendingBars extends StatelessWidget {
   final List<BreakdownItem> items;
 

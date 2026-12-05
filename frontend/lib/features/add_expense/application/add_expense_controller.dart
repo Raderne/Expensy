@@ -82,18 +82,9 @@ class AddExpenseController extends Notifier<AddExpenseState> {
   @override
   AddExpenseState build() => const AddExpenseState();
 
-  void pressDigit(int d) => state = state.copyWith(
-    amount: AmountInput.digit(state.amount, d),
-    clearError: true,
-  );
-
-  void pressDot() => state = state.copyWith(
-    amount: AmountInput.dot(state.amount),
-    clearError: true,
-  );
-
-  void pressBackspace() => state = state.copyWith(
-    amount: AmountInput.backspace(state.amount),
+  /// What the amount field holds, already limited by [AmountInput.formatter].
+  void setAmount(String text) => state = state.copyWith(
+    amount: AmountInput.normalize(text),
     clearError: true,
   );
 

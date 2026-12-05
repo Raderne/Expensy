@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/layout/breakpoints.dart';
+import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/hero_gradient.dart';
 import '../../../../core/widgets/money_text.dart';
@@ -12,10 +13,10 @@ import '../../application/analytics_controller.dart';
 import '../../domain/analytics_breakdown.dart';
 import 'analytics_header_bar.dart';
 
-/// Compact Stats header: the same curved blue gradient as Home, List and
-/// Profile, with the month picker and the month's spend as the one headline
-/// figure. Bleeds under the status bar (the shell drops its top SafeArea on
-/// this tab). The expanded shell keeps the flat [AnalyticsHeaderBar].
+/// Compact Stats header: the month picker, then the month's spend as the one
+/// headline figure with its budget share and top category. Bleeds under the
+/// status bar (the shell drops its top SafeArea on this tab). The expanded
+/// shell keeps the flat [AnalyticsHeaderBar].
 class AnalyticsHero extends ConsumerWidget {
   const AnalyticsHero({super.key});
 
@@ -26,31 +27,18 @@ class AnalyticsHero extends ConsumerWidget {
     final top = MediaQuery.paddingOf(context).top;
 
     return HeroGradient(
-      padding: EdgeInsets.fromLTRB(inset, top + 10, inset, 24),
+      padding: EdgeInsets.fromLTRB(inset, top + 10, inset, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Analytics',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.titleL.copyWith(color: Colors.white),
-                ),
-              ),
-              const SizedBox(width: 12),
-              if (state != null)
-                _HeroMonthChip(
-                  label: monthLabel(state.month),
-                  onTap: () => pickAnalyticsMonth(context, ref, state),
-                )
-              else
-                const ShimmerBox(height: 34, width: 120, radius: 11),
-            ],
-          ),
-          const SizedBox(height: 18),
+          if (state != null)
+            _HeroMonthChip(
+              label: monthLabel(state.month),
+              onTap: () => pickAnalyticsMonth(context, ref, state),
+            )
+          else
+            const ShimmerBox(height: 40, width: 150, radius: 999),
+          const SizedBox(height: 6),
           if (state == null)
             const ShimmerBox(height: 64, width: 180, radius: 10)
           else
@@ -75,8 +63,7 @@ class _Headline extends ConsumerWidget {
     // budget is this month's.
     int? budgetPct;
     final now = DateTime.now();
-    final current =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    final current = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     if (state.month == current) {
       final budget = ref.watch(dashboardViewProvider).value?.summary.budget;
       if (budget != null && budget.isSet) {
@@ -93,17 +80,19 @@ class _Headline extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'SPENT IN ${monthName.toUpperCase()}',
-          style: AppTextStyles.mutedSmall.copyWith(
-            color: Colors.white.withValues(alpha: 0.62),
-            letterSpacing: 0.9,
+          'Spent in $monthName',
+          style: AppTextStyles.muted.copyWith(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
           ),
         ),
-        const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: MoneyText(total, style: AppTextStyles.moneyDisplay(size: 40)),
+          child: MoneyText(
+            total,
+            style: AppTextStyles.moneyDisplay(size: 48, color: AppColors.ink),
+          ),
         ),
         if (budgetPct != null || top != null) ...[
           const SizedBox(height: 10),
@@ -111,7 +100,8 @@ class _Headline extends ConsumerWidget {
             spacing: 6,
             runSpacing: 6,
             children: [
-              if (budgetPct != null) _HeroChip('$budgetPct% of budget'),
+              if (budgetPct != null)
+                _HeroChip('$budgetPct% of budget', lime: true),
               if (top != null) _HeroChip('${top.label} is your top category'),
             ],
           ),
@@ -131,22 +121,22 @@ class _Headline extends ConsumerWidget {
 
 class _HeroChip extends StatelessWidget {
   final String label;
-  const _HeroChip(this.label);
+  final bool lime;
+  const _HeroChip(this.label, {this.lime = false});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
+        color: lime ? AppColors.accent : AppColors.surface,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
         label,
-        style: AppTextStyles.mutedSmall.copyWith(
-          color: Colors.white,
-          fontWeight: FontWeight.w600,
-          fontSize: 11.5,
+        style: AppTextStyles.labelStrong.copyWith(
+          color: lime ? AppColors.onAccent : AppColors.ink,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -166,27 +156,24 @@ class _HeroMonthChip extends StatelessWidget {
       label: 'Month: $label. Change month',
       excludeSemantics: true,
       child: Material(
-        color: Colors.white.withValues(alpha: 0.16),
-        borderRadius: BorderRadius.circular(11),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(999),
         child: InkWell(
-          borderRadius: BorderRadius.circular(11),
+          borderRadius: BorderRadius.circular(999),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   label,
-                  style: AppTextStyles.labelStrong.copyWith(
-                    fontSize: 13,
-                    color: Colors.white,
-                  ),
+                  style: AppTextStyles.labelStrong.copyWith(fontSize: 14),
                 ),
                 const SizedBox(width: 6),
-                const Icon(
+                Icon(
                   Icons.keyboard_arrow_down_rounded,
-                  color: Colors.white,
+                  color: AppColors.ink,
                   size: 18,
                 ),
               ],

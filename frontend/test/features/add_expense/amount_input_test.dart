@@ -1,47 +1,47 @@
 import 'package:expensy/features/add_expense/domain/amount_input.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// Runs one edit through the field's formatter: what the field shows after the
+/// user changes [from] to [to].
+String _type(String from, String to) => AmountInput.formatter
+    .formatEditUpdate(TextEditingValue(text: from), TextEditingValue(text: to))
+    .text;
+
 void main() {
-  group('AmountInput.digit', () {
-    test('tapping a digit on "0" replaces it (no leading zeros)', () {
-      expect(AmountInput.digit('0', 5), '5');
+  group('AmountInput.formatter', () {
+    test('accepts digits and one decimal separator', () {
+      expect(_type('12', '12.5'), '12.5');
+      expect(_type('12', '12,5'), '12,5');
     });
 
-    test('appends to a non-zero value', () {
-      expect(AmountInput.digit('12', 3), '123');
+    test('rejects a second separator', () {
+      expect(_type('12.5', '12.5.'), '12.5');
     });
 
-    test('caps decimal at 2 places', () {
-      expect(AmountInput.digit('1.23', 4), '1.23');
-      expect(AmountInput.digit('1.2', 3), '1.23');
+    test('caps decimals at 2 places', () {
+      expect(_type('1.23', '1.234'), '1.23');
+    });
+
+    test('caps whole digits at 7', () {
+      expect(_type('1234567', '12345678'), '1234567');
+    });
+
+    test('rejects letters and minus signs', () {
+      expect(_type('', '-5'), '');
+      expect(_type('4', '4a'), '4');
+    });
+
+    test('allows clearing the field', () {
+      expect(_type('9', ''), '');
     });
   });
 
-  group('AmountInput.dot', () {
-    test('appends a dot', () => expect(AmountInput.dot('12'), '12.'));
+  group('AmountInput.normalize', () {
+    test('empty means zero', () => expect(AmountInput.normalize(''), '0'));
     test(
-      'does not add a second dot',
-      () => expect(AmountInput.dot('12.3'), '12.3'),
+      'comma becomes a dot',
+      () => expect(AmountInput.normalize('3,50'), '3.50'),
     );
-    test('appends to "0"', () => expect(AmountInput.dot('0'), '0.'));
-  });
-
-  group('AmountInput.backspace', () {
-    test('drops the last char', () {
-      expect(AmountInput.backspace('123'), '12');
-    });
-
-    test('collapses single char to "0"', () {
-      expect(AmountInput.backspace('5'), '0');
-    });
-
-    test('keeps "0" if already empty-ish', () {
-      expect(AmountInput.backspace('0'), '0');
-    });
-
-    test('handles dot', () {
-      expect(AmountInput.backspace('1.'), '1');
-    });
   });
 
   group('AmountInput.isValid', () {
@@ -51,5 +51,8 @@ void main() {
       'trailing dot still parses',
       () => expect(AmountInput.isValid('5.'), true),
     );
+    test('a lone dot is not an amount', () {
+      expect(AmountInput.isValid(AmountInput.normalize('.')), false);
+    });
   });
 }

@@ -1,34 +1,26 @@
-/// Pure numpad rules ported verbatim from `design/Expensy.html` (lines 237-241).
+import 'package:flutter/services.dart';
+
+/// Rules for the typed amount field (the phone's number keyboard).
 ///
-///   - Tapping a digit on '0' replaces it (no leading zeros).
-///   - '.' only allowed once.
-///   - Cap at 2 decimal places.
-///   - Backspace decrements; collapses to '0' if string would become empty.
-///
-/// Kept as a free function so the controller stays trivial and these rules can
-/// be unit-tested without a widget tree.
+///   - Digits with at most one decimal separator, "." or "," (keyboards in
+///     comma locales type ","), stored as ".".
+///   - At most 7 whole digits and 2 decimals.
+///   - Empty means "0", so the form reads as untouched.
 class AmountInput {
   AmountInput._();
 
-  static String digit(String current, int d) {
-    if (d < 0 || d > 9) return current;
-    if (current == '0') return d.toString();
+  static final RegExp _allowed = RegExp(r'^\d{0,7}([.,]\d{0,2})?$');
 
-    // Enforce max 2 decimals.
-    final dot = current.indexOf('.');
-    if (dot != -1 && current.length - dot - 1 >= 2) return current;
+  /// Rejects any edit that would break the rules, keeping the previous text.
+  static final TextInputFormatter formatter = TextInputFormatter.withFunction(
+    (oldValue, newValue) =>
+        _allowed.hasMatch(newValue.text) ? newValue : oldValue,
+  );
 
-    return '$current$d';
-  }
-
-  static String dot(String current) {
-    if (current.contains('.')) return current;
-    return '$current.';
-  }
-
-  static String backspace(String current) {
-    if (current.length <= 1) return '0';
-    return current.substring(0, current.length - 1);
+  /// Field text to the stored amount string.
+  static String normalize(String text) {
+    final t = text.trim().replaceAll(',', '.');
+    return t.isEmpty ? '0' : t;
   }
 
   static double parse(String current) => double.tryParse(current) ?? 0;

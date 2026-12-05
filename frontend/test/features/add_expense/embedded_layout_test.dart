@@ -1,7 +1,6 @@
 import 'package:expensy/core/cache/http_cache.dart';
 import 'package:expensy/core/sync/outbox.dart';
 import 'package:expensy/features/add_expense/presentation/add_expense_screen.dart';
-import 'package:expensy/features/add_expense/presentation/widgets/numpad.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,12 +30,11 @@ Future<void> _pumpPane(WidgetTester tester, {Size size = _paneSize}) async {
 }
 
 void main() {
-  testWidgets('Save and the numpad are pinned inside the pane', (tester) async {
+  testWidgets('Save is pinned inside the pane', (tester) async {
     await _pumpPane(tester);
 
     final save = find.byKey(const Key('add-expense-save'));
     expect(save, findsOneWidget);
-    expect(find.byType(Numpad), findsOneWidget);
 
     // The whole point of the pane layout: no scrolling to reach the button,
     // and nothing hanging off the bottom of the pane.
@@ -44,9 +42,9 @@ void main() {
     expect(saveRect.bottom, lessThanOrEqualTo(_paneSize.height));
     expect(saveRect.top, greaterThan(0));
 
-    // Save sits below the numpad, which sits below the amount.
+    // Save sits below the amount field.
     expect(
-      tester.getRect(find.byType(Numpad)).bottom,
+      tester.getRect(find.byType(TextField).first).bottom,
       lessThanOrEqualTo(saveRect.top),
     );
   });

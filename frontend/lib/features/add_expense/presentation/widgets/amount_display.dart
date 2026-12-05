@@ -4,56 +4,66 @@ import '../../../../core/models/category.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/category_avatar.dart';
-
-/// Formats a raw numeric string with thousand-separator commas.
-/// Preserves a trailing decimal point and any decimal digits as-is so the
-/// numpad input feels live while the user is typing (e.g. "1000." stays "1,000.").
-String _formatAmount(String raw) {
-  if (raw.isEmpty) return raw;
-  final dotIndex = raw.indexOf('.');
-  final intPart = dotIndex >= 0 ? raw.substring(0, dotIndex) : raw;
-  final decPart = dotIndex >= 0 ? raw.substring(dotIndex) : '';
-  final formatted = intPart.replaceAllMapped(
-    RegExp(r'(\d)(?=(\d{3})+$)'),
-    (m) => '${m[1]},',
-  );
-  return '$formatted$decPart';
-}
+import '../../domain/amount_input.dart';
 
 /// The amount as a solid color block: violet until a category is picked, then
 /// that category's color, so the choice reads as confirmed at a glance.
 ///
-/// Top row: the category badge (or "Pick a category"). Middle: the big amount.
-/// Bottom: [impact] — what this expense does to the month (optional).
-class AmountDisplay extends StatelessWidget {
+/// Top row: the category badge (or "Pick a category"). Middle: the amount, a
+/// real text field on the phone's number keyboard, focused when the screen
+/// opens. Bottom: [impact] — what this expense does to the month (optional).
+class AmountDisplay extends StatefulWidget {
+  /// The stored amount ("0" when empty). The field follows it when it changes
+  /// from outside, e.g. the form reset after "Add another".
   final String value;
   final Category? category;
 
   /// One line under the amount, e.g. "Leaves $1,826.01 · about $70 a day".
   final String? impact;
 
+  final ValueChanged<String> onChanged;
+
   const AmountDisplay({
     super.key,
     required this.value,
+    required this.onChanged,
     this.category,
     this.impact,
   });
 
   @override
+  State<AmountDisplay> createState() => _AmountDisplayState();
+}
+
+class _AmountDisplayState extends State<AmountDisplay> {
+  late final TextEditingController _text = TextEditingController(
+    text: widget.value == '0' ? '' : widget.value,
+  );
+  final FocusNode _focus = FocusNode();
+
+  @override
+  void didUpdateWidget(AmountDisplay old) {
+    super.didUpdateWidget(old);
+    final typed = AmountInput.parse(AmountInput.normalize(_text.text));
+    if (typed != AmountInput.parse(widget.value)) {
+      _text.text = widget.value == '0' ? '' : widget.value;
+    }
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final cat = category;
+    final cat = widget.category;
+    final impact = widget.impact;
     final fill = cat?.colorValue ?? AppColors.primary;
     final fg = AppColors.onFill(fill);
-    final shown = value.isEmpty ? '0' : _formatAmount(value);
-    final dot = shown.indexOf('.');
-    final whole = dot >= 0 ? shown.substring(0, dot) : shown;
-    final cents = dot >= 0 ? shown.substring(dot) : '';
-    final dim = value.isEmpty ? 0.5 : 1.0;
-
-    TextStyle big(double size) => AppTextStyles.moneyDisplay(
-      size: size,
-      color: fg.withValues(alpha: dim),
-    );
+    final style = AppTextStyles.moneyDisplay(size: 56, color: fg);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -117,28 +127,54 @@ class AmountDisplay extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Semantics(
-              label: 'Amount \$${value.isEmpty ? '0' : value}',
-              liveRegion: true,
-              excludeSemantics: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text('\$', style: big(32)),
-                    const SizedBox(width: 2),
-                    Text(whole, style: big(60)),
-                    Text(cents, style: big(32)),
-                  ],
-                ),
+            // Tapping anywhere on the block brings the keyboard back.
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _focus.requestFocus,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    '\$',
+                    style: AppTextStyles.moneyDisplay(size: 32, color: fg),
+                  ),
+                  const SizedBox(width: 2),
+                  Flexible(
+                    child: IntrinsicWidth(
+                      child: TextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        autofocus: true,
+                        onChanged: widget.onChanged,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [AmountInput.formatter],
+                        textInputAction: TextInputAction.done,
+                        style: style,
+                        cursorColor: fg,
+                        cursorWidth: 3,
+                        decoration: InputDecoration(
+                          isCollapsed: true,
+                          border: InputBorder.none,
+                          hintText: '0',
+                          hintStyle: style.copyWith(
+                            color: fg.withValues(alpha: 0.45),
+                          ),
+                          semanticCounterText: '',
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             if (impact != null) ...[
               const SizedBox(height: 6),
               Text(
-                impact!,
+                impact,
                 textAlign: TextAlign.center,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

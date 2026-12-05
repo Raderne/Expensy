@@ -19,7 +19,6 @@ import '../application/add_expense_controller.dart';
 import '../domain/amount_input.dart';
 import 'widgets/amount_display.dart';
 import 'widgets/category_grid.dart';
-import 'widgets/numpad.dart';
 import 'widgets/split_sheet.dart';
 import 'widgets/success_popup.dart';
 
@@ -152,12 +151,6 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       ),
     );
 
-    final numpad = Numpad(
-      onDigit: controller.pressDigit,
-      onDot: controller.pressDot,
-      onBackspace: controller.pressBackspace,
-    );
-
     final saveButton = _SaveButton(
       label: amount <= 0
           ? 'Enter an amount'
@@ -170,115 +163,56 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       onTap: controller.save,
     );
 
-    if (widget.embedded) {
-      return ColoredBox(
-        color: AppColors.background,
-        child: _EmbeddedLayout(
-          header: header,
-          amountDisplay: AmountDisplay(
-            value: state.amount,
-            category: selectedCategory,
-            impact: impact,
-          ),
-          categorySection: categorySection,
-          note: _NoteField(onChanged: controller.setNote),
-          numpad: numpad,
-          saveButton: saveButton,
-        ),
-      );
-    }
-
-    final body = SafeArea(
-      child: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: Column(
-              children: [
-                header,
-                const SizedBox(height: 6),
-                AmountDisplay(
-                  value: state.amount,
-                  category: selectedCategory,
-                  impact: impact,
-                ),
-                const SizedBox(height: 14),
-              ],
-            ),
-          ),
-          const SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: 18),
-            sliver: SliverToBoxAdapter(child: _SectionLabel(text: 'CATEGORY')),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              pageInsetOf(context),
-              0,
-              pageInsetOf(context),
-              10,
-            ),
-            sliver: SliverToBoxAdapter(child: categorySection),
-          ),
-          const SliverPadding(
-            padding: EdgeInsets.symmetric(horizontal: 18),
-            sliver: SliverToBoxAdapter(child: _SectionLabel(text: 'NOTE')),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              pageInsetOf(context),
-              0,
-              pageInsetOf(context),
-              10,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: _NoteField(onChanged: controller.setNote),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            sliver: SliverToBoxAdapter(child: numpad),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
-            sliver: SliverToBoxAdapter(child: saveButton),
-          ),
-        ],
+    final form = _FormLayout(
+      header: header,
+      amountDisplay: AmountDisplay(
+        value: state.amount,
+        category: selectedCategory,
+        impact: impact,
+        onChanged: controller.setAmount,
       ),
+      categorySection: categorySection,
+      note: _NoteField(onChanged: controller.setNote),
+      saveButton: saveButton,
     );
 
+    if (widget.embedded) {
+      return ColoredBox(color: AppColors.background, child: form);
+    }
+
+    // The Scaffold shrinks the body above the phone keyboard, which is what
+    // keeps Save pinned right on top of it.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: AppSystemOverlays.background(context),
-      child: Scaffold(backgroundColor: AppColors.background, body: body),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(child: form),
+      ),
     );
   }
 }
 
-/// Add Expense as a shell companion pane.
-///
-/// The fullscreen modal is one long scroll, which in a ~330 dp pane left Save
-/// stranded mid-column with a few hundred dp of empty space beneath it. Here
-/// the numpad and Save are pinned at the bottom, so the button never moves and the scroll region — the part whose
-/// height actually varies — absorbs whatever is left over.
-class _EmbeddedLayout extends StatelessWidget {
+/// Header, then the scrolling form (amount, categories, note), then Save pinned
+/// at the bottom — above the phone keyboard while it is open. Shared by the
+/// fullscreen modal and the shell's companion pane.
+class _FormLayout extends StatelessWidget {
   final Widget header;
   final Widget amountDisplay;
   final Widget categorySection;
   final Widget note;
-  final Widget numpad;
   final Widget saveButton;
 
-  const _EmbeddedLayout({
+  const _FormLayout({
     required this.header,
     required this.amountDisplay,
     required this.categorySection,
     required this.note,
-    required this.numpad,
     required this.saveButton,
   });
 
   @override
   Widget build(BuildContext context) {
     final inset = pageInsetOf(context);
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -286,8 +220,6 @@ class _EmbeddedLayout extends StatelessWidget {
         header,
         const SizedBox(height: 4),
         Expanded(
-          // The amount block scrolls with the middle section: pinned, it left
-          // too little room in a short (tabletop) pane for numpad + Save.
           child: SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 8),
             child: Column(
@@ -312,19 +244,9 @@ class _EmbeddedLayout extends StatelessWidget {
             ),
           ),
         ),
-        // Pinned action zone. A hairline keeps it visually separate from the
-        // scrolling content once that content runs underneath it.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(top: BorderSide(color: AppColors.border)),
-          ),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(inset, 10, inset, 14 + bottomInset),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [numpad, const SizedBox(height: 10), saveButton],
-            ),
-          ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(inset, 8, inset, 12),
+          child: saveButton,
         ),
       ],
     );
@@ -508,6 +430,8 @@ class _NoteField extends StatelessWidget {
       onChanged: onChanged,
       maxLength: 140,
       maxLines: 1,
+      textInputAction: TextInputAction.done,
+      textCapitalization: TextCapitalization.sentences,
       style: AppTextStyles.bodyStrong.copyWith(fontSize: 15),
       decoration: InputDecoration(
         counterText: '',
