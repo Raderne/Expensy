@@ -28,6 +28,24 @@ remain on the [GitHub releases page](https://github.com/Raderne/Expensy/releases
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-06
+
+A clearer monthly review that finds where you could save.
+
+### Added
+
+- The AI review now shows **Where you could save**: up to three ideas, each with a monthly amount and a button to the expenses or bill behind it.
+- Ideas come from your expense notes too, like the same lunch spot three times a month or coffee at different cafés.
+- **Your next move** suggests moving this month's leftover budget to a goal, and the button opens Add funds with the amount filled in.
+- **Coming up** lists bills and expected income for the next 30 days.
+
+### Changed
+
+- The review opens with a color block verdict and one plain sentence about your month. The full figures and the six-month chart sit under **The numbers**.
+- Expense notes are now sent to Google Gemini for the review. Contact names, emails and long numbers are removed first, and the Stats card says so before you start.
+- Your goals, Me, Recurring expenses and Income sources screens use the new color block design.
+- Messages now drop in from the top of the screen instead of appearing at the bottom.
+
 ## [1.8.0] - 2026-12-05
 
 A new look: dark, bold color blocks, and faster ways to add and review spending.
