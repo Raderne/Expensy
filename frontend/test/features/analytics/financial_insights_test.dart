@@ -8,6 +8,8 @@ import 'package:expensy/features/analytics/domain/financial_insights.dart';
 import 'package:expensy/features/analytics/presentation/financial_insights_screen.dart';
 import 'package:expensy/features/analytics/presentation/widgets/ai_insights_card.dart';
 import 'package:expensy/features/analytics/presentation/widgets/insights_report.dart';
+import 'package:expensy/features/goals/application/goals_controller.dart';
+import 'package:expensy/features/goals/domain/goal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,13 +53,69 @@ class _Repo extends AnalyticsRepository {
 }
 
 const _json = {
-  'version': 2,
+  'version': 3,
   'currencyCode': 'USD',
   'month': '2026-06',
   'generatedAt': '2026-06-15T12:00:00.000Z',
   'aiStatus': 'generated',
-  'headline': 'You kept 33% of income.',
-  'summary': 'Income covered spending.',
+  'verdict': {
+    'tone': 'strong',
+    'label': 'Strong month',
+    'headline': r'You kept $1,000 of the $3,000 that came in.',
+    'detail': r'Spending is 83% of your $2,400 budget.',
+  },
+  'opportunities': [
+    {
+      'id': 'habit_1',
+      'kind': 'habit',
+      'target': 'transactions',
+      'categoryId': 'c1',
+      'transactionIds': ['t1', 't2', 't3'],
+      'monthlySaving': 45,
+      'title': 'Lunches out add up',
+      'detail': 'Your notes say Lunch 3 times. Pack lunch twice a week.',
+      'chips': [
+        {'label': '3 times', 'amount': null},
+        {'label': 'Total', 'amount': 90},
+      ],
+    },
+    {
+      'id': 'bill_1',
+      'kind': 'bill',
+      'target': 'recurring_expenses',
+      'categoryId': null,
+      'transactionIds': [],
+      'monthlySaving': 15.99,
+      'title': 'Review Netflix',
+      'detail': 'Netflix renews every month.',
+      'chips': [
+        {'label': 'Netflix', 'amount': 15.99},
+      ],
+    },
+  ],
+  'comingUp': [
+    {
+      'label': 'Salary',
+      'amount': 3000,
+      'dueAt': '2026-07-01T00:00:00.000Z',
+      'kind': 'income',
+    },
+    {
+      'label': 'Netflix',
+      'amount': 15.99,
+      'dueAt': '2026-07-05T00:00:00.000Z',
+      'kind': 'bill',
+    },
+  ],
+  'nextMove': {
+    'goalId': 'g1',
+    'goalName': 'Trip',
+    'amount': 400,
+    'remaining': 800,
+    'title': 'Top up Trip',
+    'detail': r'June left $400 unspent.',
+  },
+  'goingWell': {'text': 'Spending is 10% lower than May.'},
   'scorecard': {
     'income': 3000,
     'expenses': 2000,
@@ -96,109 +154,77 @@ const _json = {
       'changePct': 200,
     },
   ],
-  'commitments': {
-    'recurringExpenseMonthly': 1200,
-    'recurringIncomeMonthly': 3000,
-    'coveragePct': 250,
-    'upcoming': [
-      {'label': 'Rent', 'amount': 1200, 'dueAt': '2026-06-20T00:00:00.000Z'},
-    ],
-  },
-  'goalOutlook': [
-    {
-      'name': 'Trip',
-      'savedAmount': 200,
-      'targetAmount': 1000,
-      'progressPct': 20,
-      'targetDate': null,
-    },
-  ],
   'dataCoverage': {
     'historyMonths': 4,
-    'windowMonths': 6,
-    'hasBudget': true,
-    'hasRecurringIncome': true,
-    'hasRecurringExpenses': true,
-    'hasGoals': true,
-    'limitations': ['Educational budgeting guidance only.'],
+    'notesAnalysed': 12,
+    'limitations': ['No goals are set.'],
   },
-  'insights': [
-    {
-      'factId': 'savings_rate',
-      'sentiment': 'positive',
-      'title': 'Saving',
-      'detail': 'Net is positive.',
-      'evidence': 'Savings rate is 33%.',
-    },
-  ],
-  'actions': [
-    {
-      'candidateId': 'review_category',
-      'target': 'transactions',
-      'categoryId': 'c1',
-      'title': 'Review Food',
-      'detail': 'Food is 60% of spending.',
-      'evidence': 'Food is 1200 USD.',
-    },
-    {
-      'candidateId': 'mystery',
-      'target': 'wire_transfer',
-      'categoryId': null,
-      'title': 'Ignore me',
-      'detail': 'Not an allowlisted destination.',
-      'evidence': 'nope',
-    },
-  ],
-  'notes': [
-    {'factId': 'goals', 'text': 'The trip goal is still open.'},
-  ],
 };
 
 FinancialInsightsReport _report({InsightAiStatus? status}) {
-  final parsed = FinancialInsightsReport.fromJson(
-    Map<String, dynamic>.from(_json),
+  final json = Map<String, dynamic>.from(_json);
+  if (status == InsightAiStatus.unavailable) json['aiStatus'] = 'unavailable';
+  return FinancialInsightsReport.fromJson(json);
+}
+
+class _NoGoals extends GoalsController {
+  @override
+  Future<List<Goal>> build() async => const [];
+}
+
+Widget _screen(_Repo repo) => ProviderScope(
+  overrides: [
+    analyticsRepositoryProvider.overrideWithValue(repo),
+    goalsControllerProvider.overrideWith(_NoGoals.new),
+  ],
+  child: const MaterialApp(home: FinancialInsightsScreen(month: '2026-06')),
+);
+
+Widget _body(FinancialInsightsReport report, {MediaQueryData? media}) {
+  final app = MaterialApp(
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: InsightsReportBody(
+          report: report,
+          onOpportunity: (_) {},
+          onNextMove: (_) {},
+        ),
+      ),
+    ),
   );
-  if (status == null || status == parsed.aiStatus) return parsed;
-  return FinancialInsightsReport(
-    version: parsed.version,
-    currencyCode: parsed.currencyCode,
-    month: parsed.month,
-    generatedAt: parsed.generatedAt,
-    aiStatus: status,
-    headline: parsed.headline,
-    summary: parsed.summary,
-    scorecard: parsed.scorecard,
-    trend: parsed.trend,
-    categoryChanges: parsed.categoryChanges,
-    commitments: parsed.commitments,
-    goalOutlook: parsed.goalOutlook,
-    dataCoverage: parsed.dataCoverage,
-    insights: parsed.insights,
-    actions: parsed.actions,
-    notes: parsed.notes,
-  );
+  return media == null ? app : MediaQuery(data: media, child: app);
 }
 
 void main() {
   setUpAll(() => registerFallbackValue(RequestOptions(path: '/')));
 
   group('FinancialInsightsReport', () {
-    test('parses the report and drops unknown action targets', () {
-      final report = FinancialInsightsReport.fromJson(
-        Map<String, dynamic>.from(_json),
-      );
-      expect(report.version, 2);
-      expect(report.scorecard.savingsRatePct, 33);
-      expect(report.actions, hasLength(1));
-      expect(report.actions.single.target, InsightActionTarget.transactions);
-      expect(insightPath(report.actions.single.target), '/transactions');
-      expect(insightPath(InsightActionTarget.budget), '/profile');
+    test('parses verdict, opportunities, coming up and next move', () {
+      final report = _report();
+      expect(report.version, 3);
+      expect(report.verdict.tone, InsightVerdictTone.strong);
+      expect(report.headline, startsWith('You kept'));
+      expect(report.opportunities, hasLength(2));
+      expect(report.opportunities.first.kind, InsightOpportunityKind.habit);
+      expect(report.opportunities.first.actionLabel, 'See these 3 expenses');
       expect(
-        insightsFreshnessLabel(
-          DateTime.now().subtract(const Duration(minutes: 5)),
-          DateTime.now(),
-        ),
-        'Generated 5 min ago',
+        report.opportunities.last.target,
+        InsightActionTarget.recurringExpenses,
+      );
+      expect(report.comingUp.first.isIncome, isTrue);
+      expect(report.nextMove?.amount, 400);
+      expect(report.goingWell, contains('10% lower'));
+      expect(insightPath(InsightActionTarget.budget), '/profile');
+      expect(formatInsightMoney(15.99, 'USD'), '\$15.99');
+      expect(formatInsightMoney(8515.4, 'USD'), '\$8,515');
+      final now = DateTime(2026, 6, 15, 18);
+      expect(
+        insightsWrittenLabel(DateTime(2026, 6, 15, 9), now),
+        'Written today',
+      );
+      expect(
+        insightsWrittenLabel(DateTime(2026, 6, 14), now),
+        'Written yesterday',
       );
     });
   });
@@ -227,7 +253,7 @@ void main() {
       );
 
       final report = await repo.getInsights(month: '2026-06');
-      expect(report.headline, 'You kept 33% of income.');
+      expect(report.headline, startsWith('You kept'));
       verify(
         () => dio.get<Map<String, dynamic>>(
           '/analytics/insights',
@@ -293,14 +319,14 @@ void main() {
         await box.read(provider.notifier).generate();
         expect(
           box.read(provider)?.asData?.value.headline,
-          'You kept 33% of income.',
+          startsWith('You kept'),
         );
         expect(repo.lastRefresh, isFalse);
 
         repo.gate = Completer<FinancialInsightsReport>();
         final pending = box.read(provider.notifier).generate(refresh: true);
         expect(box.read(provider)?.isLoading, isTrue);
-        expect(box.read(provider)?.value?.headline, 'You kept 33% of income.');
+        expect(box.read(provider)?.value?.headline, startsWith('You kept'));
 
         repo.gate!.complete(_report());
         await pending;
@@ -354,44 +380,43 @@ void main() {
       );
     }
 
-    testWidgets('idle card explains coverage and privacy before generation', (
+    testWidgets('idle card discloses that notes are sent to Gemini', (
       tester,
     ) async {
       await pumpCard(tester);
       expect(find.text('Generate insights'), findsOneWidget);
-      expect(find.textContaining('Google Gemini'), findsOneWidget);
-      expect(find.textContaining('five before it'), findsOneWidget);
+      expect(
+        find.textContaining('expense notes are sent to Google Gemini'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Contact names are removed'), findsOneWidget);
       expect(repo.calls, 0);
     });
 
-    testWidgets('opening the report shows loading, then the full review', (
+    testWidgets('opening the report shows loading, then the review', (
       tester,
     ) async {
       repo.gate = Completer<FinancialInsightsReport>();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [analyticsRepositoryProvider.overrideWithValue(repo)],
-          child: const MaterialApp(
-            home: FinancialInsightsScreen(month: '2026-06'),
-          ),
-        ),
-      );
+      await tester.pumpWidget(_screen(repo));
       await tester.pump();
       expect(
-        find.text(
-          'Reviewing trends, budget, goals, and recurring commitments…',
-        ),
+        find.text('Reading your month: spending, notes, bills and goals…'),
         findsOneWidget,
       );
 
       repo.gate!.complete(_report());
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
-      expect(find.text('You kept 33% of income.'), findsOneWidget);
-      expect(find.text('Based on 4 months of history'), findsOneWidget);
-      expect(find.text('Good sign'), findsOneWidget);
-      expect(find.text('View transactions'), findsOneWidget);
-      expect(find.byKey(const Key('insights-two-column')), findsOneWidget);
+      expect(find.text('June review'), findsOneWidget);
+      expect(find.text('Strong month'), findsOneWidget);
+      expect(
+        find.text('You kept \$1,000 of the \$3,000 that came in.'),
+        findsOneWidget,
+      );
+      expect(find.text('Where you could save'), findsOneWidget);
+      expect(find.text('~\$45/mo'), findsOneWidget);
+      expect(find.text('up to \$15.99/mo'), findsOneWidget);
+      expect(find.text('See these 3 expenses'), findsOneWidget);
     });
 
     testWidgets('insufficient data explains the next step', (tester) async {
@@ -400,109 +425,72 @@ void main() {
         code: 'INSUFFICIENT_DATA',
         message: 'No data',
       );
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [analyticsRepositoryProvider.overrideWithValue(repo)],
-          child: const MaterialApp(
-            home: FinancialInsightsScreen(month: '2026-06'),
-          ),
-        ),
-      );
+      await tester.pumpWidget(_screen(repo));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
       expect(find.text('Not enough to analyse yet'), findsOneWidget);
       expect(find.text('Try again'), findsNothing);
     });
 
-    testWidgets('unavailable commentary still shows calculated figures', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: InsightsReportBody(
-                report: _report(status: InsightAiStatus.unavailable),
-                wide: false,
-                onOpen: (_) {},
-              ),
-            ),
-          ),
-        ),
-      );
-      expect(find.text('You kept 33% of income.'), findsOneWidget);
-      expect(find.textContaining('commentary is unavailable'), findsWidgets);
-      expect(find.text('\$3,000'), findsWidgets);
+    testWidgets('shows coming up, next move and going well', (tester) async {
+      await tester.pumpWidget(_body(_report()));
+      expect(find.text('Coming up'), findsOneWidget);
+      expect(find.text('+\$3,000'), findsOneWidget);
+      expect(find.text('Jul 1 · expected'), findsOneWidget);
+      expect(find.text('Add \$400 to Trip'), findsOneWidget);
+      expect(find.text('Spending is 10% lower than May.'), findsOneWidget);
+      expect(find.textContaining('AI-generated'), findsOneWidget);
     });
 
-    testWidgets(
-      'wide layout uses two columns and large text does not overflow',
-      (tester) async {
-        await tester.pumpWidget(
-          MediaQuery(
-            data: const MediaQueryData(
-              size: Size(900, 1400),
-              textScaler: TextScaler.linear(2),
-            ),
-            child: MaterialApp(
-              home: Scaffold(
-                body: SingleChildScrollView(
-                  child: InsightsReportBody(
-                    report: _report(),
-                    wide: true,
-                    onOpen: (_) {},
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-        expect(find.byKey(const Key('insights-two-column')), findsOneWidget);
-        expect(tester.takeException(), isNull);
-      },
-    );
-
-    testWidgets('trend and findings are exposed to semantics', (tester) async {
+    testWidgets('the numbers open on tap and expose the trend', (tester) async {
       final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_body(_report()));
+      expect(find.bySemanticsLabel(RegExp(r'Net by month')), findsNothing);
+      await tester.ensureVisible(find.text('The numbers'));
+      await tester.tap(find.text('The numbers'));
+      await tester.pumpAndSettle();
+      expect(find.bySemanticsLabel(RegExp(r'Net by month')), findsOneWidget);
+      expect(find.text('Budget used'), findsOneWidget);
+      handle.dispose();
+    });
+
+    testWidgets('unavailable commentary says Expensy wrote it', (tester) async {
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: InsightsReportBody(
-                report: _report(),
-                wide: false,
-                onOpen: (_) {},
-              ),
-            ),
+        _body(_report(status: InsightAiStatus.unavailable)),
+      );
+      expect(
+        find.textContaining('AI commentary is unavailable'),
+        findsOneWidget,
+      );
+      expect(find.text('Strong month'), findsOneWidget);
+    });
+
+    testWidgets('large text does not overflow', (tester) async {
+      await tester.pumpWidget(
+        _body(
+          _report(),
+          media: const MediaQueryData(
+            size: Size(360, 1400),
+            textScaler: TextScaler.linear(2),
           ),
         ),
       );
-      expect(find.bySemanticsLabel(RegExp(r'Net by month')), findsOneWidget);
-      expect(find.text('Watch'), findsNothing);
-      expect(find.text('Good sign'), findsOneWidget);
-      handle.dispose();
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('refresh keeps the report and asks for a recompute', (
       tester,
     ) async {
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [analyticsRepositoryProvider.overrideWithValue(repo)],
-          child: const MaterialApp(
-            home: FinancialInsightsScreen(month: '2026-06'),
-          ),
-        ),
-      );
+      await tester.pumpWidget(_screen(repo));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 20));
-      expect(find.text('You kept 33% of income.'), findsOneWidget);
+      expect(find.text('Strong month'), findsOneWidget);
 
       repo.gate = Completer<FinancialInsightsReport>();
-      await tester.tap(find.text('Refresh analysis'));
+      await tester.tap(find.bySemanticsLabel('Refresh review'));
       await tester.pump();
-      expect(find.text('You kept 33% of income.'), findsOneWidget);
-      expect(find.text('Refreshing…'), findsOneWidget);
+      expect(find.text('Strong month'), findsOneWidget);
+      expect(find.text('Writing…'), findsOneWidget);
       expect(repo.lastRefresh, isTrue);
 
       repo.gate!.complete(_report());

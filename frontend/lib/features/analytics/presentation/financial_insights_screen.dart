@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/header_back_button.dart';
+import '../../../core/widgets/island_toast.dart';
 import '../../../core/widgets/shimmer_box.dart';
+import '../../goals/application/goals_controller.dart';
+import '../../goals/presentation/widgets/add_funds_sheet.dart';
+import '../../profile/presentation/widgets/edit_sheet_shell.dart';
 import '../../transactions/application/transactions_controller.dart';
 import '../application/analytics_insights_controller.dart';
 import '../data/analytics_repository.dart';
@@ -54,6 +59,8 @@ class _FinancialInsightsScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _Toolbar(
+              month: widget.month,
+              report: state?.value,
               busy: state?.isLoading ?? false,
               onBack: () {
                 if (context.canPop()) {
@@ -93,7 +100,8 @@ class _FinancialInsightsScreenState
         report: report,
         refreshing: state?.isLoading ?? false,
         refreshFailed: (state?.hasError ?? false),
-        onOpen: (action) => _open(context, action),
+        onOpportunity: (o) => _openOpportunity(context, o),
+        onNextMove: (move) => _openNextMove(context, move),
       );
     }
     if (state is AsyncError<FinancialInsightsReport>) {
@@ -107,125 +115,188 @@ class _FinancialInsightsScreenState
     return const _LoadingState();
   }
 
-  void _open(BuildContext context, InsightAction action) {
-    if (action.target == InsightActionTarget.transactions) {
+  void _openOpportunity(BuildContext context, InsightOpportunity o) {
+    if (o.target == InsightActionTarget.transactions) {
       ref
           .read(transactionsControllerProvider.notifier)
           .applyFilters(
-            action.categoryId == null
+            o.categoryId == null
                 ? TransactionFilters.none
-                : TransactionFilters(categoryId: action.categoryId),
+                : TransactionFilters(categoryId: o.categoryId),
           );
     }
-    context.go(insightPath(action.target));
+    context.go(insightPath(o.target));
+  }
+
+  Future<void> _openNextMove(BuildContext context, InsightNextMove move) async {
+    final goals = ref.read(goalsControllerProvider).value ?? const [];
+    final matches = goals.where((g) => g.id == move.goalId);
+    if (matches.isEmpty) {
+      context.go(insightPath(InsightActionTarget.goals));
+      return;
+    }
+    final ok = await showEditSheet<bool>(
+      context,
+      (_) => AddFundsSheet(goal: matches.first, initialAmount: move.amount),
+    );
+    if (ok == true) IslandToast.show('Added to ${matches.first.name}');
   }
 }
 
 class _Toolbar extends StatelessWidget {
+  final String month;
+  final FinancialInsightsReport? report;
   final bool busy;
   final VoidCallback onBack;
   final VoidCallback? onRefresh;
 
   const _Toolbar({
+    required this.month,
+    required this.report,
     required this.busy,
     required this.onBack,
     required this.onRefresh,
   });
 
+  String get _title {
+    final parts = month.split('-');
+    final m = parts.length == 2 ? int.tryParse(parts[1]) : null;
+    final y = parts.isNotEmpty ? int.tryParse(parts[0]) : null;
+    if (m == null || y == null) return 'Monthly review';
+    return '${DateFormat.MMMM().format(DateTime(y, m))} review';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final large = MediaQuery.textScalerOf(context).scale(1) >= 1.4;
-    final refresh = TextButton(
-      onPressed: onRefresh,
-      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-      child: Text(
-        busy ? 'Refreshing…' : 'Refresh analysis',
-        style: AppTextStyles.labelStrong.copyWith(color: AppColors.primary),
-      ),
-    );
-    final title = Text('Financial insights', style: AppTextStyles.titleM);
+    final r = report;
+    final subtitle = busy
+        ? 'Writing…'
+        : r == null
+        ? 'AI review'
+        : '${insightsWrittenLabel(r.generatedAt, DateTime.now())}${r.commentaryAvailable ? ' · AI' : ''}';
     return Padding(
-      padding: EdgeInsets.fromLTRB(pageInsetOf(context) - 4, 8, 8, 4),
-      child: large
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.fromLTRB(
+        pageInsetOf(context),
+        8,
+        pageInsetOf(context),
+        4,
+      ),
+      child: Row(
+        children: [
+          HeaderBackButton.onSurface(onTap: onBack),
+          Expanded(
+            child: Column(
               children: [
-                Row(
-                  children: [
-                    HeaderBackButton.onSurface(onTap: onBack),
-                    const SizedBox(width: 8),
-                    Expanded(child: title),
-                  ],
+                Text(
+                  _title,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.titleM.copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-                refresh,
-              ],
-            )
-          : Row(
-              children: [
-                HeaderBackButton.onSurface(onTap: onBack),
-                const SizedBox(width: 8),
-                Expanded(child: title),
-                refresh,
+                Text(
+                  subtitle,
+                  textAlign: TextAlign.center,
+                  style: AppTextStyles.muted.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
+          ),
+          Semantics(
+            button: true,
+            enabled: onRefresh != null,
+            label: 'Refresh review',
+            excludeSemantics: true,
+            child: Material(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: onRefresh,
+                child: SizedBox(
+                  width: 44,
+                  height: 44,
+                  child: busy
+                      ? Padding(
+                          padding: const EdgeInsets.all(13),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: AppColors.ink,
+                          ),
+                        )
+                      : Icon(
+                          Icons.refresh_rounded,
+                          color: AppColors.ink,
+                          size: 22,
+                        ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _ReportScroll extends StatelessWidget {
+class _ReportScroll extends ConsumerWidget {
   final FinancialInsightsReport report;
   final bool refreshing;
   final bool refreshFailed;
-  final ValueChanged<InsightAction> onOpen;
+  final ValueChanged<InsightOpportunity> onOpportunity;
+  final ValueChanged<InsightNextMove> onNextMove;
 
   const _ReportScroll({
     required this.report,
     required this.refreshing,
     required this.refreshFailed,
-    required this.onOpen,
+    required this.onOpportunity,
+    required this.onNextMove,
   });
 
   @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final wide = constraints.maxWidth >= Breakpoints.expanded;
-        return ListView(
-          padding: EdgeInsets.fromLTRB(
-            pageInsetOf(context),
-            8,
-            pageInsetOf(context),
-            24,
+  Widget build(BuildContext context, WidgetRef ref) {
+    final goalId = report.nextMove?.goalId;
+    final goals = ref.watch(goalsControllerProvider).value ?? const [];
+    final goal = goals.where((g) => g.id == goalId).firstOrNull;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        pageInsetOf(context),
+        10,
+        pageInsetOf(context),
+        32,
+      ),
+      children: [
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (refreshFailed)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'The latest refresh failed. This is the previous review.',
+                      style: AppTextStyles.body,
+                    ),
+                  ),
+                InsightsReportBody(
+                  report: report,
+                  onOpportunity: onOpportunity,
+                  onNextMove: onNextMove,
+                  nextMoveColor: goal?.colorValue,
+                ),
+              ],
+            ),
           ),
-          children: [
-            if (!report.commentaryAvailable)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  'Commentary is unavailable right now. These figures are calculated from your data.',
-                  style: AppTextStyles.body.copyWith(height: 1.35),
-                ),
-              ),
-            if (refreshFailed)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(
-                  'The latest refresh failed. This is the previous report.',
-                  style: AppTextStyles.body,
-                ),
-              ),
-            if (refreshing)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: LinearProgressIndicator(
-                  minHeight: 2,
-                  color: AppColors.primary,
-                ),
-              ),
-            InsightsReportBody(report: report, wide: wide, onOpen: onOpen),
-          ],
-        );
-      },
+        ),
+      ],
     );
   }
 }
@@ -244,7 +315,7 @@ class _LoadingState extends StatelessWidget {
       ),
       children: [
         Text(
-          'Reviewing trends, budget, goals, and recurring commitments…',
+          'Reading your month: spending, notes, bills and goals…',
           style: AppTextStyles.body.copyWith(height: 1.4),
         ),
         const SizedBox(height: 18),
@@ -252,11 +323,11 @@ class _LoadingState extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ShimmerBox(height: 88, radius: 16),
+              ShimmerBox(height: 150, radius: 28),
+              SizedBox(height: 14),
+              ShimmerBox(height: 170, radius: 24),
               SizedBox(height: 12),
-              ShimmerBox(height: 72, radius: 16),
-              SizedBox(height: 12),
-              ShimmerBox(height: 140, radius: 16),
+              ShimmerBox(height: 120, radius: 24),
             ],
           ),
         ),

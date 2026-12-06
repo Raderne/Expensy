@@ -68,6 +68,25 @@ export const transactionRepository = {
     return rows[0] ?? { balance: 0, income: 0, expenses: 0 };
   },
 
+  // A month's expenses with their notes, for the insights report. Capped so a
+  // busy month cannot blow up the prompt.
+  findExpensesForInsights: (userId: string, from: Date, to: Date, limit = 400) =>
+    prisma.transaction.findMany({
+      where: { userId, occurredAt: { gte: from, lt: to }, amount: { lt: 0 } },
+      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+      select: {
+        id: true,
+        note: true,
+        amount: true,
+        sharedOwedTotal: true,
+        occurredAt: true,
+        recurringExpenseId: true,
+        categoryId: true,
+        category: { select: { label: true } },
+      },
+    }),
+
   findRecent: (userId: string, limit: number) =>
     prisma.transaction.findMany({
       where: { userId },

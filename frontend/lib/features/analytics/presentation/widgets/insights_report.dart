@@ -3,84 +3,75 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
-import '../../../../core/widgets/glass_card.dart';
 import '../../domain/financial_insights.dart';
 
-/// The calculated report, arranged in one column or two when [wide] is set.
+/// The monthly review, top to bottom: verdict, where to save, what's coming
+/// up, one goal move, one thing going well, then the numbers on request.
+/// Every amount is the server's; only the wording comes from the model.
 class InsightsReportBody extends StatelessWidget {
   final FinancialInsightsReport report;
-  final bool wide;
-  final ValueChanged<InsightAction> onOpen;
+  final ValueChanged<InsightOpportunity> onOpportunity;
+  final ValueChanged<InsightNextMove> onNextMove;
+
+  /// The goal's own color for the next-move block, when known.
+  final Color? nextMoveColor;
 
   const InsightsReportBody({
     super.key,
     required this.report,
-    required this.wide,
-    required this.onOpen,
+    required this.onOpportunity,
+    required this.onNextMove,
+    this.nextMoveColor,
   });
 
   @override
   Widget build(BuildContext context) {
-    final takeaway = _Takeaway(report: report);
-    final scorecard = _Scorecard(report: report);
-    final trend = _Trend(report: report);
-    final findings = _Findings(report: report);
-    final actions = _Actions(report: report, onOpen: onOpen);
-    final contextSection = _Context(report: report);
-    final limits = _Limitations(report: report);
-
-    if (!wide) {
-      return Column(
-        key: const Key('insights-column'),
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          takeaway,
-          const SizedBox(height: 16),
-          scorecard,
-          const SizedBox(height: 16),
-          trend,
-          const SizedBox(height: 16),
-          findings,
-          const SizedBox(height: 16),
-          actions,
-          const SizedBox(height: 16),
-          contextSection,
-          limits,
-        ],
-      );
-    }
-
-    return Row(
-      key: const Key('insights-two-column'),
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final money = report.currencyCode;
+    final move = report.nextMove;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              takeaway,
-              const SizedBox(height: 16),
-              scorecard,
-              const SizedBox(height: 16),
-              trend,
-            ],
+        _VerdictBlock(verdict: report.verdict),
+        if (report.opportunities.isNotEmpty) ...[
+          const _SectionTitle('Where you could save'),
+          for (final o in report.opportunities)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _OpportunityCard(
+                opportunity: o,
+                currencyCode: money,
+                onTap: () => onOpportunity(o),
+              ),
+            ),
+        ],
+        if (report.comingUp.isNotEmpty) ...[
+          const _SectionTitle('Coming up'),
+          _ComingUpCard(items: report.comingUp, currencyCode: money),
+        ],
+        if (move != null) ...[
+          const _SectionTitle('Your next move'),
+          _NextMoveBlock(
+            move: move,
+            currencyCode: money,
+            color: nextMoveColor ?? AppColors.primary,
+            onTap: () => onNextMove(move),
           ),
-        ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              findings,
-              const SizedBox(height: 16),
-              actions,
-              const SizedBox(height: 16),
-              contextSection,
-              limits,
-            ],
+        ],
+        if (report.goingWell != null) ...[
+          const _SectionTitle('Going well'),
+          _GoingWell(text: report.goingWell!),
+        ],
+        const SizedBox(height: 14),
+        _Numbers(report: report),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Text(
+            report.commentaryAvailable
+                ? 'Figures are calculated by Expensy. The wording is AI-generated and can be wrong. Not investment, tax or legal advice.'
+                : 'AI commentary is unavailable right now, so Expensy wrote this from your figures. Not investment, tax or legal advice.',
+            textAlign: TextAlign.center,
+            style: AppTextStyles.muted.copyWith(height: 1.5),
           ),
         ),
       ],
@@ -94,190 +85,515 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      header: true,
-      child: Text(text, style: AppTextStyles.titleS),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 20, 4, 12),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: AppTextStyles.titleM.copyWith(fontWeight: FontWeight.w800),
+        ),
+      ),
     );
   }
 }
 
-class _Takeaway extends StatelessWidget {
-  final FinancialInsightsReport report;
-  const _Takeaway({required this.report});
+class _VerdictBlock extends StatelessWidget {
+  final InsightVerdict verdict;
+  const _VerdictBlock({required this.verdict});
+
+  static const _amber = Color(0xFFFBBF24);
+  static const _coral = Color(0xFFFF6B6B);
 
   @override
   Widget build(BuildContext context) {
-    final generated = insightsFreshnessLabel(
-      report.generatedAt,
-      DateTime.now(),
-    );
-    final history =
-        'Based on ${report.dataCoverage.historyMonths} months of history';
-    final source = report.commentaryAvailable
-        ? 'AI-generated · may contain errors'
-        : 'Calculated from your data · commentary is unavailable';
-    return GlassCard(
-      radius: 20,
-      padding: const EdgeInsets.all(18),
+    final fill = switch (verdict.tone) {
+      InsightVerdictTone.strong => AppColors.accent,
+      InsightVerdictTone.steady => AppColors.primary,
+      InsightVerdictTone.watch => _amber,
+      InsightVerdictTone.over => _coral,
+    };
+    final ink = AppColors.onFill(fill);
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: fill,
+        borderRadius: BorderRadius.circular(28),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (verdict.label.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: ink.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                verdict.label,
+                style: AppTextStyles.labelStrong.copyWith(
+                  color: ink,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          const SizedBox(height: 10),
           Text(
-            history,
-            style: AppTextStyles.labelStrong.copyWith(
-              color: AppColors.primaryInk,
+            verdict.headline,
+            style: AppTextStyles.titleL.copyWith(
+              color: ink,
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              height: 1.2,
+              letterSpacing: -0.4,
             ),
           ),
-          const SizedBox(height: 8),
-          Text(
-            report.headline,
-            style: AppTextStyles.titleM.copyWith(height: 1.3),
-          ),
-          if (report.summary.isNotEmpty) ...[
+          if (verdict.detail.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              report.summary,
-              style: AppTextStyles.body.copyWith(height: 1.4),
+              verdict.detail,
+              style: AppTextStyles.bodyStrong.copyWith(
+                color: ink.withValues(alpha: 0.78),
+                height: 1.45,
+              ),
             ),
           ],
-          const SizedBox(height: 12),
-          Text('$source · $generated', style: AppTextStyles.muted),
         ],
       ),
     );
   }
 }
 
-class _Scorecard extends StatelessWidget {
-  final FinancialInsightsReport report;
-  const _Scorecard({required this.report});
+class _OpportunityCard extends StatelessWidget {
+  final InsightOpportunity opportunity;
+  final String currencyCode;
+  final VoidCallback onTap;
+
+  const _OpportunityCard({
+    required this.opportunity,
+    required this.currencyCode,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final card = report.scorecard;
-    final money = report.currencyCode;
-    final saved = card.savingsRatePct == null
-        ? '—'
-        : '${card.savingsRatePct!.round()}%';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionTitle('This month'),
-        const SizedBox(height: 10),
-        _MetricGrid(
-          metrics: [
-            _Metric(
-              label: 'Income',
-              value: formatInsightMoney(card.income, money),
-              caption: _changeCaption(card.incomeChangePct, 'income'),
+    final o = opportunity;
+    final (Color tile, IconData icon) = switch (o.kind) {
+      InsightOpportunityKind.bill => (
+        AppColors.categories['subscriptions']!.color,
+        Icons.autorenew_rounded,
+      ),
+      InsightOpportunityKind.habit => (
+        AppColors.categories['food']!.color,
+        Icons.repeat_rounded,
+      ),
+      InsightOpportunityKind.group => (
+        AppColors.categories['fun']!.color,
+        Icons.layers_rounded,
+      ),
+      InsightOpportunityKind.category => (
+        AppColors.categories['travel']!.color,
+        Icons.trending_up_rounded,
+      ),
+    };
+    final saving = formatInsightMoney(o.monthlySaving, currencyCode);
+    final savingLabel = o.isCeiling ? 'up to $saving/mo' : '~$saving/mo';
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: tile,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, size: 22, color: AppColors.onFill(tile)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  o.title,
+                  style: AppTextStyles.titleS.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              if (o.monthlySaving > 0)
+                Text(
+                  savingLabel,
+                  style: AppTextStyles.titleS.copyWith(
+                    color: AppColors.accent,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            o.detail,
+            style: AppTextStyles.body.copyWith(
+              color: const Color(0xFFC9C8D3),
+              height: 1.45,
             ),
-            _Metric(
-              label: 'Spending',
-              value: formatInsightMoney(card.expenses, money),
-              caption: _changeCaption(card.expenseChangePct, 'spending'),
-            ),
-            _Metric(
-              label: 'Net',
-              value: formatInsightMoney(card.net, money),
-              caption: card.net >= 0
-                  ? 'Income left after spending'
-                  : 'Spending above income',
-            ),
-            _Metric(
-              label: 'Saved',
-              value: saved,
-              caption: card.savingsRatePct == null
-                  ? 'Needs income this month'
-                  : 'Share of income kept',
+          ),
+          if (o.chips.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final chip in o.chips)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceAlt,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      chip.amount == null
+                          ? chip.label
+                          : '${chip.label} · ${formatInsightMoney(chip.amount!, currencyCode)}',
+                      style: AppTextStyles.labelStrong.copyWith(fontSize: 12),
+                    ),
+                  ),
+              ],
             ),
           ],
+          const SizedBox(height: 12),
+          _BlockButton(
+            label: o.actionLabel,
+            background: AppColors.surfaceAlt,
+            foreground: AppColors.ink,
+            onTap: onTap,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ComingUpCard extends StatelessWidget {
+  final List<InsightComingUp> items;
+  final String currencyCode;
+  const _ComingUpCard({required this.items, required this.currencyCode});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                border: i == items.length - 1
+                    ? null
+                    : Border(bottom: BorderSide(color: AppColors.surfaceAlt)),
+              ),
+              child: _ComingUpRow(item: items[i], currencyCode: currencyCode),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ComingUpRow extends StatelessWidget {
+  final InsightComingUp item;
+  final String currencyCode;
+  const _ComingUpRow({required this.item, required this.currencyCode});
+
+  @override
+  Widget build(BuildContext context) {
+    final due = item.dueAt;
+    final when = due == null ? '' : DateFormat('MMM d').format(due.toUtc());
+    final amount = formatInsightMoney(item.amount, currencyCode);
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                item.label,
+                style: AppTextStyles.titleS.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                item.isIncome ? '$when · expected' : when,
+                style: AppTextStyles.muted,
+              ),
+            ],
+          ),
+        ),
+        Text(
+          item.isIncome ? '+$amount' : amount,
+          style: AppTextStyles.titleS.copyWith(
+            fontWeight: FontWeight.w800,
+            color: item.isIncome ? AppColors.success : AppColors.ink,
+          ),
         ),
       ],
     );
   }
-
-  String? _changeCaption(double? pct, String noun) {
-    if (pct == null) return null;
-    final rounded = pct.round();
-    if (rounded == 0) return 'Same $noun as last month';
-    final direction = rounded > 0 ? 'Up' : 'Down';
-    return '$direction ${rounded.abs()}% $noun vs last month';
-  }
 }
 
-class _Metric {
-  final String label;
-  final String value;
-  final String? caption;
-  const _Metric({required this.label, required this.value, this.caption});
-}
+class _NextMoveBlock extends StatelessWidget {
+  final InsightNextMove move;
+  final String currencyCode;
+  final Color color;
+  final VoidCallback onTap;
 
-class _MetricGrid extends StatelessWidget {
-  final List<_Metric> metrics;
-  const _MetricGrid({required this.metrics});
+  const _NextMoveBlock({
+    required this.move,
+    required this.currencyCode,
+    required this.color,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final stacked = scale >= 1.4 || constraints.maxWidth < 320;
-        if (stacked) {
-          return Column(
-            children: [
-              for (final metric in metrics) ...[
-                _MetricTile(metric: metric),
-                const SizedBox(height: 8),
-              ],
-            ],
-          );
-        }
-        return Column(
-          children: [
-            for (var i = 0; i < metrics.length; i += 2) ...[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _MetricTile(metric: metrics[i])),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: i + 1 < metrics.length
-                        ? _MetricTile(metric: metrics[i + 1])
-                        : const SizedBox.shrink(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-            ],
-          ],
-        );
-      },
+    final ink = AppColors.onFill(color);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            move.title,
+            style: AppTextStyles.titleS.copyWith(
+              color: ink,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            move.detail,
+            style: AppTextStyles.bodyStrong.copyWith(
+              color: ink.withValues(alpha: 0.86),
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _BlockButton(
+            label:
+                'Add ${formatInsightMoney(move.amount, currencyCode)} to ${move.goalName}',
+            background: AppColors.ground,
+            foreground: Colors.white,
+            onTap: onTap,
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _MetricTile extends StatelessWidget {
-  final _Metric metric;
-  const _MetricTile({required this.metric});
+class _GoingWell extends StatelessWidget {
+  final String text;
+  const _GoingWell({required this.text});
 
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      radius: 16,
-      padding: const EdgeInsets.all(14),
-      child: Column(
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(metric.label, style: AppTextStyles.muted),
-          const SizedBox(height: 4),
-          Text(metric.value, style: AppTextStyles.titleM),
-          if (metric.caption != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              metric.caption!,
-              style: AppTextStyles.muted.copyWith(height: 1.3),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: const BoxDecoration(
+              color: AppColors.accent,
+              shape: BoxShape.circle,
             ),
-          ],
+            child: const Icon(
+              Icons.check_rounded,
+              size: 18,
+              color: AppColors.onAccent,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                text,
+                style: AppTextStyles.body.copyWith(
+                  color: const Color(0xFFC9C8D3),
+                  height: 1.45,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Collapsed by default: the figures behind the review.
+class _Numbers extends StatefulWidget {
+  final FinancialInsightsReport report;
+  const _Numbers({required this.report});
+
+  @override
+  State<_Numbers> createState() => _NumbersState();
+}
+
+class _NumbersState extends State<_Numbers> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final report = widget.report;
+    final card = report.scorecard;
+    final money = report.currencyCode;
+    final kept = card.savingsRatePct;
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              onTap: () => setState(() => _open = !_open),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 52),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'The numbers',
+                          style: AppTextStyles.titleS.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      AnimatedRotation(
+                        turns: _open ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 200),
+                        child: Icon(
+                          Icons.expand_more_rounded,
+                          color: AppColors.inkLight,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: !_open
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _Figure(
+                          'Income',
+                          formatInsightMoney(card.income, money),
+                        ),
+                        _Figure(
+                          'Spending',
+                          formatInsightMoney(card.expenses, money),
+                        ),
+                        _Figure('Kept', formatInsightMoney(card.net, money)),
+                        if (kept != null)
+                          _Figure('Kept of income', '${kept.round()}%'),
+                        if (card.budgetAmount != null && card.budgetPct != null)
+                          _Figure(
+                            'Budget used',
+                            '${card.budgetPct!.round()}% of ${formatInsightMoney(card.budgetAmount!, money)}',
+                          ),
+                        if (report.categoryChanges.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text('Top categories', style: AppTextStyles.muted),
+                          for (final c in report.categoryChanges.take(3))
+                            _Figure(
+                              c.label,
+                              '${formatInsightMoney(c.amount, money)} · ${c.sharePct.round()}%',
+                            ),
+                        ],
+                        if (report.trend.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          Text('Six-month net', style: AppTextStyles.muted),
+                          const SizedBox(height: 8),
+                          _Trend(report: report),
+                        ],
+                        if (report.dataCoverage.limitations.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          for (final line in report.dataCoverage.limitations)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(line, style: AppTextStyles.muted),
+                            ),
+                        ],
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Figure extends StatelessWidget {
+  final String label;
+  final String value;
+  const _Figure(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: AppTextStyles.body)),
+          Text(value, style: AppTextStyles.bodyStrong),
         ],
       ),
     );
@@ -291,7 +607,6 @@ class _Trend extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final points = report.trend;
-    if (points.isEmpty) return const SizedBox.shrink();
     final maxAbs = points.fold<double>(
       0,
       (max, point) => point.net.abs() > max ? point.net.abs() : max,
@@ -302,30 +617,19 @@ class _Trend extends StatelessWidget {
               '${_monthShort(point.month)} net ${formatInsightMoney(point.net, report.currencyCode)}',
         )
         .join(', ');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionTitle('Six-month net'),
-        const SizedBox(height: 10),
-        GlassCard(
-          radius: 16,
-          padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
-          child: Semantics(
-            label: 'Net by month. $summary',
-            child: ExcludeSemantics(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  for (final point in points)
-                    Expanded(
-                      child: _TrendBar(point: point, maxAbs: maxAbs),
-                    ),
-                ],
+    return Semantics(
+      label: 'Net by month. $summary',
+      child: ExcludeSemantics(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final point in points)
+              Expanded(
+                child: _TrendBar(point: point, maxAbs: maxAbs),
               ),
-            ),
-          ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -342,9 +646,9 @@ class _TrendBar extends StatelessWidget {
         : (point.net.abs() / maxAbs).clamp(0.0, 1.0);
     final positive = point.net >= 0;
     final color = !point.hasActivity
-        ? AppColors.inkFaint
+        ? AppColors.surfaceAlt
         : positive
-        ? AppColors.success
+        ? AppColors.accent
         : AppColors.danger;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -352,25 +656,64 @@ class _TrendBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           SizedBox(
-            height: 88,
+            height: 72,
             child: Align(
               alignment: Alignment.bottomCenter,
               child: Container(
-                height: 8 + 72 * fraction,
+                height: 6 + 60 * fraction,
                 decoration: BoxDecoration(
                   color: color,
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(6),
                 ),
               ),
             ),
           ),
           const SizedBox(height: 6),
-          Text(
-            positive || !point.hasActivity ? '+' : '−',
-            style: AppTextStyles.mutedSmall.copyWith(color: color),
-          ),
           Text(_monthShort(point.month), style: AppTextStyles.mutedSmall),
         ],
+      ),
+    );
+  }
+}
+
+class _BlockButton extends StatelessWidget {
+  final String label;
+  final Color background;
+  final Color foreground;
+  final VoidCallback onTap;
+
+  const _BlockButton({
+    required this.label,
+    required this.background,
+    required this.foreground,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: AppTextStyles.labelStrong.copyWith(
+                  color: foreground,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -383,271 +726,4 @@ String _monthShort(String month) {
   final m = int.tryParse(parts[1]);
   if (year == null || m == null) return month;
   return DateFormat.MMM().format(DateTime.utc(year, m));
-}
-
-class _Findings extends StatelessWidget {
-  final FinancialInsightsReport report;
-  const _Findings({required this.report});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionTitle('What stood out'),
-        const SizedBox(height: 10),
-        if (report.insights.isEmpty)
-          Text('No commentary for this month.', style: AppTextStyles.body)
-        else
-          ...report.insights.map((finding) => _FindingRow(finding: finding)),
-      ],
-    );
-  }
-}
-
-class _FindingRow extends StatelessWidget {
-  final InsightFinding finding;
-  const _FindingRow({required this.finding});
-
-  @override
-  Widget build(BuildContext context) {
-    final (
-      Color accent,
-      IconData icon,
-      String tone,
-    ) = switch (finding.sentiment) {
-      InsightSentiment.positive => (
-        AppColors.successInk,
-        Icons.trending_up_rounded,
-        'Good sign',
-      ),
-      InsightSentiment.warning => (
-        AppColors.accentInk,
-        Icons.warning_amber_rounded,
-        'Watch',
-      ),
-      InsightSentiment.neutral => (
-        AppColors.inkLight,
-        Icons.info_outline_rounded,
-        'Note',
-      ),
-    };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: GlassCard(
-        radius: 16,
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tone,
-                    style: AppTextStyles.mutedSmall.copyWith(color: accent),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(finding.title, style: AppTextStyles.bodyStrong),
-                  if (finding.detail.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      finding.detail,
-                      style: AppTextStyles.body.copyWith(height: 1.35),
-                    ),
-                  ],
-                  if (finding.evidence.isNotEmpty &&
-                      finding.evidence != finding.detail) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      finding.evidence,
-                      style: AppTextStyles.muted.copyWith(height: 1.3),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Actions extends StatelessWidget {
-  final FinancialInsightsReport report;
-  final ValueChanged<InsightAction> onOpen;
-  const _Actions({required this.report, required this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionTitle('Next steps'),
-        const SizedBox(height: 10),
-        if (report.actions.isEmpty)
-          Text(
-            'No extra step stands out from this month.',
-            style: AppTextStyles.body,
-          )
-        else
-          ...report.actions.map(
-            (action) => _ActionTile(action: action, onOpen: onOpen),
-          ),
-      ],
-    );
-  }
-}
-
-class _ActionTile extends StatelessWidget {
-  final InsightAction action;
-  final ValueChanged<InsightAction> onOpen;
-  const _ActionTile({required this.action, required this.onOpen});
-
-  @override
-  Widget build(BuildContext context) {
-    final destination = insightDestinationLabel(action.target);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: GlassCard(
-        radius: 16,
-        padding: EdgeInsets.zero,
-        child: InkWell(
-          onTap: () => onOpen(action),
-          borderRadius: BorderRadius.circular(16),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 18,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(action.title, style: AppTextStyles.bodyStrong),
-                        if (action.detail.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            action.detail,
-                            style: AppTextStyles.body.copyWith(height: 1.35),
-                          ),
-                        ],
-                        const SizedBox(height: 6),
-                        Text(
-                          destination,
-                          style: AppTextStyles.labelStrong.copyWith(
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Context extends StatelessWidget {
-  final FinancialInsightsReport report;
-  const _Context({required this.report});
-
-  @override
-  Widget build(BuildContext context) {
-    final goals = report.goalOutlook;
-    final upcoming = report.commitments.upcoming;
-    final notes = report.notes;
-    if (goals.isEmpty && upcoming.isEmpty && notes.isEmpty) {
-      return const SizedBox.shrink();
-    }
-    final money = report.currencyCode;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionTitle('Goals and upcoming bills'),
-        const SizedBox(height: 4),
-        Text(
-          'Current settings, not only this month.',
-          style: AppTextStyles.muted,
-        ),
-        const SizedBox(height: 10),
-        ...goals.map(
-          (goal) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              '${goal.name}: ${formatInsightMoney(goal.savedAmount, money)} of ${formatInsightMoney(goal.targetAmount, money)} (${goal.progressPct.round()}%)',
-              style: AppTextStyles.body.copyWith(height: 1.35),
-            ),
-          ),
-        ),
-        ...upcoming.map((bill) {
-          final due = DateTime.tryParse(bill.dueAt);
-          final when = due == null
-              ? ''
-              : ' · ${DateFormat('MMM d').format(due.toLocal())}';
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              '${bill.label}: ${formatInsightMoney(bill.amount, money)}$when',
-              style: AppTextStyles.body.copyWith(height: 1.35),
-            ),
-          );
-        }),
-        ...notes.map(
-          (note) => Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              note.text,
-              style: AppTextStyles.body.copyWith(height: 1.35),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Limitations extends StatelessWidget {
-  final FinancialInsightsReport report;
-  const _Limitations({required this.report});
-
-  @override
-  Widget build(BuildContext context) {
-    final lines = report.dataCoverage.limitations;
-    if (lines.isEmpty) return const SizedBox.shrink();
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 8),
-      title: Text('Data used and limitations', style: AppTextStyles.bodyStrong),
-      children: [
-        for (final line in lines)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                line,
-                style: AppTextStyles.body.copyWith(height: 1.35),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }

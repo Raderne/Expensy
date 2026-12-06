@@ -107,12 +107,12 @@ class _IdleState extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Reviews this month plus the five before it, along with your budget, recurring bills, and goals.',
+          'Finds where you could save, using this month’s expenses and notes, the five months before it, your budget, bills and goals.',
           style: AppTextStyles.body.copyWith(height: 1.4),
         ),
         const SizedBox(height: 8),
         Text(
-          'Totals, category names, and goal names are sent to Google Gemini. Notes, contacts, and individual transactions stay in Expensy.',
+          'Totals, categories, goals, bills and your expense notes are sent to Google Gemini to write the review. Contact names are removed first, and account details stay in Expensy.',
           style: AppTextStyles.muted.copyWith(height: 1.35),
         ),
         const SizedBox(height: 16),

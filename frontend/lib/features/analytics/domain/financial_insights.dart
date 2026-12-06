@@ -1,9 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
-enum InsightSentiment { positive, warning, neutral }
-
 enum InsightAiStatus { generated, unavailable }
+
+/// How the month went, decided by the server from the figures.
+enum InsightVerdictTone { strong, steady, watch, over }
+
+enum InsightOpportunityKind { bill, habit, category, group }
 
 enum InsightActionTarget {
   transactions,
@@ -13,21 +16,8 @@ enum InsightActionTarget {
   budget,
 }
 
-InsightSentiment _sentimentFrom(String? raw) {
+InsightActionTarget _targetFrom(String? raw) {
   switch (raw) {
-    case 'positive':
-      return InsightSentiment.positive;
-    case 'warning':
-      return InsightSentiment.warning;
-    default:
-      return InsightSentiment.neutral;
-  }
-}
-
-InsightActionTarget? _targetFrom(String? raw) {
-  switch (raw) {
-    case 'transactions':
-      return InsightActionTarget.transactions;
     case 'recurring_expenses':
       return InsightActionTarget.recurringExpenses;
     case 'income_sources':
@@ -37,7 +27,7 @@ InsightActionTarget? _targetFrom(String? raw) {
     case 'budget':
       return InsightActionTarget.budget;
     default:
-      return null;
+      return InsightActionTarget.transactions;
   }
 }
 
@@ -51,6 +41,167 @@ List<Map<String, dynamic>> _maps(Object? value) =>
         .map((e) => Map<String, dynamic>.from(e))
         .toList(growable: false) ??
     const [];
+
+Map<String, dynamic>? _map(Object? value) =>
+    value is Map ? Map<String, dynamic>.from(value) : null;
+
+@immutable
+class InsightVerdict {
+  final InsightVerdictTone tone;
+  final String label;
+  final String headline;
+  final String detail;
+
+  const InsightVerdict({
+    required this.tone,
+    required this.label,
+    required this.headline,
+    required this.detail,
+  });
+
+  factory InsightVerdict.fromJson(Map<String, dynamic>? json) {
+    final data = json ?? const {};
+    return InsightVerdict(
+      tone: InsightVerdictTone.values.firstWhere(
+        (t) => t.name == data['tone'],
+        orElse: () => InsightVerdictTone.steady,
+      ),
+      label: data['label'] as String? ?? '',
+      headline: data['headline'] as String? ?? '',
+      detail: data['detail'] as String? ?? '',
+    );
+  }
+}
+
+@immutable
+class InsightChip {
+  final String label;
+  final double? amount;
+
+  const InsightChip({required this.label, required this.amount});
+
+  factory InsightChip.fromJson(Map<String, dynamic> json) => InsightChip(
+    label: json['label'] as String? ?? '',
+    amount: _optNum(json['amount']),
+  );
+}
+
+/// A place to save, with the monthly amount worked out by the server.
+@immutable
+class InsightOpportunity {
+  final String id;
+  final InsightOpportunityKind kind;
+  final InsightActionTarget target;
+  final String? categoryId;
+  final List<String> transactionIds;
+  final double monthlySaving;
+  final String title;
+  final String detail;
+  final List<InsightChip> chips;
+
+  const InsightOpportunity({
+    required this.id,
+    required this.kind,
+    required this.target,
+    required this.categoryId,
+    required this.transactionIds,
+    required this.monthlySaving,
+    required this.title,
+    required this.detail,
+    required this.chips,
+  });
+
+  factory InsightOpportunity.fromJson(Map<String, dynamic> json) =>
+      InsightOpportunity(
+        id: json['id'] as String? ?? '',
+        kind: InsightOpportunityKind.values.firstWhere(
+          (k) => k.name == json['kind'],
+          orElse: () => InsightOpportunityKind.category,
+        ),
+        target: _targetFrom(json['target'] as String?),
+        categoryId: json['categoryId'] as String?,
+        transactionIds:
+            (json['transactionIds'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .toList(growable: false) ??
+            const [],
+        monthlySaving: _num(json['monthlySaving']),
+        title: json['title'] as String? ?? '',
+        detail: json['detail'] as String? ?? '',
+        chips: _maps(json['chips']).map(InsightChip.fromJson).toList(),
+      );
+
+  /// Bills are a ceiling (cancel it all); the rest are estimates.
+  bool get isCeiling => kind == InsightOpportunityKind.bill;
+
+  String get actionLabel {
+    switch (kind) {
+      case InsightOpportunityKind.bill:
+        return 'Open recurring expenses';
+      case InsightOpportunityKind.habit:
+      case InsightOpportunityKind.group:
+        final n = transactionIds.length;
+        return n > 1 ? 'See these $n expenses' : 'See expenses';
+      case InsightOpportunityKind.category:
+        return 'Review these expenses';
+    }
+  }
+}
+
+@immutable
+class InsightComingUp {
+  final String label;
+  final double amount;
+  final DateTime? dueAt;
+  final bool isIncome;
+
+  const InsightComingUp({
+    required this.label,
+    required this.amount,
+    required this.dueAt,
+    required this.isIncome,
+  });
+
+  factory InsightComingUp.fromJson(Map<String, dynamic> json) =>
+      InsightComingUp(
+        label: json['label'] as String? ?? '',
+        amount: _num(json['amount']),
+        dueAt: DateTime.tryParse(json['dueAt'] as String? ?? ''),
+        isIncome: json['kind'] == 'income',
+      );
+}
+
+/// Money the month left over, pointed at one goal.
+@immutable
+class InsightNextMove {
+  final String? goalId;
+  final String goalName;
+  final double amount;
+  final double remaining;
+  final String title;
+  final String detail;
+
+  const InsightNextMove({
+    required this.goalId,
+    required this.goalName,
+    required this.amount,
+    required this.remaining,
+    required this.title,
+    required this.detail,
+  });
+
+  static InsightNextMove? fromJson(Map<String, dynamic>? json) {
+    if (json == null) return null;
+    return InsightNextMove(
+      goalId: json['goalId'] as String?,
+      goalName: json['goalName'] as String? ?? '',
+      amount: _num(json['amount']),
+      remaining: _num(json['remaining']),
+      title: json['title'] as String? ?? '',
+      detail: json['detail'] as String? ?? '',
+    );
+  }
+}
 
 @immutable
 class InsightScorecard {
@@ -148,93 +299,14 @@ class InsightCategoryChange {
 }
 
 @immutable
-class InsightUpcoming {
-  final String label;
-  final double amount;
-  final String dueAt;
-
-  const InsightUpcoming({
-    required this.label,
-    required this.amount,
-    required this.dueAt,
-  });
-
-  factory InsightUpcoming.fromJson(Map<String, dynamic> json) =>
-      InsightUpcoming(
-        label: json['label'] as String? ?? '',
-        amount: _num(json['amount']),
-        dueAt: json['dueAt'] as String? ?? '',
-      );
-}
-
-@immutable
-class InsightCommitments {
-  final double recurringExpenseMonthly;
-  final double recurringIncomeMonthly;
-  final double? coveragePct;
-  final List<InsightUpcoming> upcoming;
-
-  const InsightCommitments({
-    required this.recurringExpenseMonthly,
-    required this.recurringIncomeMonthly,
-    required this.coveragePct,
-    required this.upcoming,
-  });
-
-  factory InsightCommitments.fromJson(Map<String, dynamic>? json) {
-    final data = json ?? const {};
-    return InsightCommitments(
-      recurringExpenseMonthly: _num(data['recurringExpenseMonthly']),
-      recurringIncomeMonthly: _num(data['recurringIncomeMonthly']),
-      coveragePct: _optNum(data['coveragePct']),
-      upcoming: _maps(data['upcoming']).map(InsightUpcoming.fromJson).toList(),
-    );
-  }
-}
-
-@immutable
-class InsightGoalOutlook {
-  final String name;
-  final double savedAmount;
-  final double targetAmount;
-  final double progressPct;
-  final String? targetDate;
-
-  const InsightGoalOutlook({
-    required this.name,
-    required this.savedAmount,
-    required this.targetAmount,
-    required this.progressPct,
-    required this.targetDate,
-  });
-
-  factory InsightGoalOutlook.fromJson(Map<String, dynamic> json) =>
-      InsightGoalOutlook(
-        name: json['name'] as String? ?? '',
-        savedAmount: _num(json['savedAmount']),
-        targetAmount: _num(json['targetAmount']),
-        progressPct: _num(json['progressPct']),
-        targetDate: json['targetDate'] as String?,
-      );
-}
-
-@immutable
 class InsightCoverage {
   final int historyMonths;
-  final int windowMonths;
-  final bool hasBudget;
-  final bool hasRecurringIncome;
-  final bool hasRecurringExpenses;
-  final bool hasGoals;
+  final int notesAnalysed;
   final List<String> limitations;
 
   const InsightCoverage({
     required this.historyMonths,
-    required this.windowMonths,
-    required this.hasBudget,
-    required this.hasRecurringIncome,
-    required this.hasRecurringExpenses,
-    required this.hasGoals,
+    required this.notesAnalysed,
     required this.limitations,
   });
 
@@ -242,11 +314,7 @@ class InsightCoverage {
     final data = json ?? const {};
     return InsightCoverage(
       historyMonths: (data['historyMonths'] as num?)?.toInt() ?? 0,
-      windowMonths: (data['windowMonths'] as num?)?.toInt() ?? 0,
-      hasBudget: data['hasBudget'] as bool? ?? false,
-      hasRecurringIncome: data['hasRecurringIncome'] as bool? ?? false,
-      hasRecurringExpenses: data['hasRecurringExpenses'] as bool? ?? false,
-      hasGoals: data['hasGoals'] as bool? ?? false,
+      notesAnalysed: (data['notesAnalysed'] as num?)?.toInt() ?? 0,
       limitations:
           (data['limitations'] as List<dynamic>?)
               ?.map((e) => e.toString())
@@ -257,95 +325,21 @@ class InsightCoverage {
 }
 
 @immutable
-class InsightFinding {
-  final String factId;
-  final InsightSentiment sentiment;
-  final String title;
-  final String detail;
-  final String evidence;
-
-  const InsightFinding({
-    required this.factId,
-    required this.sentiment,
-    required this.title,
-    required this.detail,
-    required this.evidence,
-  });
-
-  factory InsightFinding.fromJson(Map<String, dynamic> json) => InsightFinding(
-    factId: json['factId'] as String? ?? '',
-    sentiment: _sentimentFrom(json['sentiment'] as String?),
-    title: json['title'] as String? ?? '',
-    detail: json['detail'] as String? ?? '',
-    evidence: json['evidence'] as String? ?? '',
-  );
-}
-
-@immutable
-class InsightAction {
-  final String candidateId;
-  final InsightActionTarget target;
-  final String? categoryId;
-  final String title;
-  final String detail;
-  final String evidence;
-
-  const InsightAction({
-    required this.candidateId,
-    required this.target,
-    required this.categoryId,
-    required this.title,
-    required this.detail,
-    required this.evidence,
-  });
-
-  static InsightAction? fromJson(Map<String, dynamic> json) {
-    final target = _targetFrom(json['target'] as String?);
-    if (target == null) return null;
-    return InsightAction(
-      candidateId: json['candidateId'] as String? ?? '',
-      target: target,
-      categoryId: json['categoryId'] as String?,
-      title: json['title'] as String? ?? '',
-      detail: json['detail'] as String? ?? '',
-      evidence: json['evidence'] as String? ?? '',
-    );
-  }
-}
-
-@immutable
-class InsightNote {
-  final String factId;
-  final String text;
-
-  const InsightNote({required this.factId, required this.text});
-
-  factory InsightNote.fromJson(Map<String, dynamic> json) => InsightNote(
-    factId: json['factId'] as String? ?? '',
-    text: json['text'] as String? ?? '',
-  );
-}
-
-/// Versioned financial-health report. Money figures are server-calculated;
-/// [headline], findings, and actions are commentary grounded in those figures.
-@immutable
 class FinancialInsightsReport {
   final int version;
   final String currencyCode;
   final String month;
   final DateTime generatedAt;
   final InsightAiStatus aiStatus;
-  final String headline;
-  final String summary;
+  final InsightVerdict verdict;
+  final List<InsightOpportunity> opportunities;
+  final List<InsightComingUp> comingUp;
+  final InsightNextMove? nextMove;
+  final String? goingWell;
   final InsightScorecard scorecard;
   final List<InsightTrendPoint> trend;
   final List<InsightCategoryChange> categoryChanges;
-  final InsightCommitments commitments;
-  final List<InsightGoalOutlook> goalOutlook;
   final InsightCoverage dataCoverage;
-  final List<InsightFinding> insights;
-  final List<InsightAction> actions;
-  final List<InsightNote> notes;
 
   const FinancialInsightsReport({
     required this.version,
@@ -353,55 +347,48 @@ class FinancialInsightsReport {
     required this.month,
     required this.generatedAt,
     required this.aiStatus,
-    required this.headline,
-    required this.summary,
+    required this.verdict,
+    required this.opportunities,
+    required this.comingUp,
+    required this.nextMove,
+    required this.goingWell,
     required this.scorecard,
     required this.trend,
     required this.categoryChanges,
-    required this.commitments,
-    required this.goalOutlook,
     required this.dataCoverage,
-    required this.insights,
-    required this.actions,
-    required this.notes,
   });
 
   bool get commentaryAvailable => aiStatus == InsightAiStatus.generated;
+
+  /// Kept for the Stats card preview.
+  String get headline => verdict.headline;
 
   factory FinancialInsightsReport.fromJson(Map<String, dynamic> json) =>
       FinancialInsightsReport(
         version: (json['version'] as num?)?.toInt() ?? 0,
         currencyCode: json['currencyCode'] as String? ?? 'USD',
         month: json['month'] as String? ?? '',
-        generatedAt: json['generatedAt'] == null
-            ? DateTime.now()
-            : DateTime.parse(json['generatedAt'] as String).toLocal(),
+        generatedAt:
+            DateTime.tryParse(json['generatedAt'] as String? ?? '') ??
+            DateTime.now(),
         aiStatus: json['aiStatus'] == 'generated'
             ? InsightAiStatus.generated
             : InsightAiStatus.unavailable,
-        headline: json['headline'] as String? ?? '',
-        summary: json['summary'] as String? ?? '',
-        scorecard: InsightScorecard.fromJson(
-          json['scorecard'] as Map<String, dynamic>?,
-        ),
+        verdict: InsightVerdict.fromJson(_map(json['verdict'])),
+        opportunities: _maps(
+          json['opportunities'],
+        ).map(InsightOpportunity.fromJson).toList(),
+        comingUp: _maps(
+          json['comingUp'],
+        ).map(InsightComingUp.fromJson).toList(),
+        nextMove: InsightNextMove.fromJson(_map(json['nextMove'])),
+        goingWell: _map(json['goingWell'])?['text'] as String?,
+        scorecard: InsightScorecard.fromJson(_map(json['scorecard'])),
         trend: _maps(json['trend']).map(InsightTrendPoint.fromJson).toList(),
         categoryChanges: _maps(
           json['categoryChanges'],
         ).map(InsightCategoryChange.fromJson).toList(),
-        commitments: InsightCommitments.fromJson(
-          json['commitments'] as Map<String, dynamic>?,
-        ),
-        goalOutlook: _maps(
-          json['goalOutlook'],
-        ).map(InsightGoalOutlook.fromJson).toList(),
-        dataCoverage: InsightCoverage.fromJson(
-          json['dataCoverage'] as Map<String, dynamic>?,
-        ),
-        insights: _maps(json['insights']).map(InsightFinding.fromJson).toList(),
-        actions: _maps(
-          json['actions'],
-        ).map(InsightAction.fromJson).whereType<InsightAction>().toList(),
-        notes: _maps(json['notes']).map(InsightNote.fromJson).toList(),
+        dataCoverage: InsightCoverage.fromJson(_map(json['dataCoverage'])),
       );
 }
 
@@ -420,19 +407,14 @@ String insightPath(InsightActionTarget target) {
   }
 }
 
-String insightDestinationLabel(InsightActionTarget target) {
-  switch (target) {
-    case InsightActionTarget.transactions:
-      return 'View transactions';
-    case InsightActionTarget.recurringExpenses:
-      return 'Review recurring bills';
-    case InsightActionTarget.incomeSources:
-      return 'Review income';
-    case InsightActionTarget.goals:
-      return 'Open goals';
-    case InsightActionTarget.budget:
-      return 'Open budget';
-  }
+/// "Written today", "Written yesterday", "Written Dec 3".
+String insightsWrittenLabel(DateTime generatedAt, DateTime now) {
+  final day = DateTime(generatedAt.year, generatedAt.month, generatedAt.day);
+  final today = DateTime(now.year, now.month, now.day);
+  final days = today.difference(day).inDays;
+  if (days <= 0) return 'Written today';
+  if (days == 1) return 'Written yesterday';
+  return 'Written ${DateFormat('MMM d').format(generatedAt)}';
 }
 
 String insightsFreshnessLabel(DateTime generatedAt, DateTime now) {
@@ -449,11 +431,14 @@ String insightsFreshnessLabel(DateTime generatedAt, DateTime now) {
   return 'Generated ${DateFormat('MMM d').format(generatedAt)}';
 }
 
+/// Whole dollars from $100 up, cents below: "$8,515", "$15.99".
 String formatInsightMoney(double amount, String currencyCode) {
+  final abs = amount.abs();
+  final whole = abs >= 100 || abs == abs.roundToDouble();
   return NumberFormat.simpleCurrency(
     locale: 'en_US',
     name: currencyCode,
-    decimalDigits: 0,
+    decimalDigits: whole ? 0 : 2,
   ).format(amount);
 }
 

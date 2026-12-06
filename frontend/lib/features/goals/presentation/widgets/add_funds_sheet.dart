@@ -14,7 +14,10 @@ import '../../domain/goal.dart';
 class AddFundsSheet extends ConsumerStatefulWidget {
   final Goal goal;
 
-  const AddFundsSheet({super.key, required this.goal});
+  /// Pre-filled amount, e.g. the insights report's suggested move.
+  final double? initialAmount;
+
+  const AddFundsSheet({super.key, required this.goal, this.initialAmount});
 
   @override
   ConsumerState<AddFundsSheet> createState() => _AddFundsSheetState();
@@ -29,6 +32,12 @@ class _AddFundsSheetState extends ConsumerState<AddFundsSheet> {
   @override
   void initState() {
     super.initState();
+    final initial = widget.initialAmount;
+    if (initial != null && initial > 0) {
+      _ctrl.text = initial == initial.roundToDouble()
+          ? initial.toStringAsFixed(0)
+          : initial.toStringAsFixed(2);
+    }
     _ctrl.addListener(() => setState(() {}));
   }
 
@@ -52,11 +61,13 @@ class _AddFundsSheetState extends ConsumerState<AddFundsSheet> {
       _error = null;
     });
     try {
-      await ref.read(goalsRepositoryProvider).addFunds(
-        id: widget.goal.id,
-        amount: amount,
-        idempotencyKey: _idempotencyKey,
-      );
+      await ref
+          .read(goalsRepositoryProvider)
+          .addFunds(
+            id: widget.goal.id,
+            amount: amount,
+            idempotencyKey: _idempotencyKey,
+          );
       ref.invalidate(goalsControllerProvider);
       if (!mounted) return;
       HapticFeedback.mediumImpact();

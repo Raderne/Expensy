@@ -1,46 +1,22 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "type": "object",
-  "title": "Financial insights narrative",
-  "description": "Ranked commentary that may cite only fact and action ids from the analysis packet.",
+  "title": "Monthly money review",
+  "description": "Plain-language review that may cite only ids and numbers from the analysis packet.",
   "properties": {
     "headline": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 140,
-      "description": "The single most important takeaway, in one plain sentence."
+      "maxLength": 110,
+      "description": "The single most important thing about the month, in one sentence."
     },
-    "summary": {
+    "detail": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 420,
-      "description": "Two sentences expanding the headline using only supplied figures."
+      "maxLength": 220,
+      "description": "One or two sentences explaining the headline with supplied facts."
     },
-    "insights": {
-      "type": "array",
-      "minItems": 2,
-      "maxItems": 5,
-      "items": {
-        "type": "object",
-        "properties": {
-          "factId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 40,
-            "description": "Id copied from the packet facts array."
-          },
-          "sentiment": {
-            "type": "string",
-            "enum": ["positive", "warning", "neutral"]
-          },
-          "title": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "detail": { "type": "string", "minLength": 1, "maxLength": 240 }
-        },
-        "required": ["factId", "sentiment", "title", "detail"],
-        "additionalProperties": false
-      }
-    },
-    "actions": {
+    "opportunities": {
       "type": "array",
       "maxItems": 3,
       "items": {
@@ -50,29 +26,48 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 40,
-            "description": "Id copied from the packet candidates array."
+            "description": "A candidate id from the packet, or \"group\" for expenses grouped by expenseRefs."
           },
-          "title": { "type": "string", "minLength": 1, "maxLength": 80 },
-          "detail": { "type": "string", "minLength": 1, "maxLength": 240 }
+          "expenseRefs": {
+            "type": "array",
+            "maxItems": 20,
+            "items": { "type": "string", "minLength": 1, "maxLength": 8 },
+            "description": "Only for candidateId \"group\": the expense refs (e1, e2, ...) in the group."
+          },
+          "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "detail": { "type": "string", "minLength": 1, "maxLength": 220 }
         },
         "required": ["candidateId", "title", "detail"],
         "additionalProperties": false
       }
     },
-    "notes": {
+    "nextMove": {
       "type": "array",
-      "maxItems": 2,
+      "maxItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "detail": { "type": "string", "minLength": 1, "maxLength": 220 }
+        },
+        "required": ["title", "detail"],
+        "additionalProperties": false
+      }
+    },
+    "goingWell": {
+      "type": "array",
+      "maxItems": 1,
       "items": {
         "type": "object",
         "properties": {
           "factId": { "type": "string", "minLength": 1, "maxLength": 40 },
-          "text": { "type": "string", "minLength": 1, "maxLength": 240 }
+          "text": { "type": "string", "minLength": 1, "maxLength": 160 }
         },
         "required": ["factId", "text"],
         "additionalProperties": false
       }
     }
   },
-  "required": ["headline", "summary", "insights", "actions", "notes"],
+  "required": ["headline", "detail", "opportunities", "nextMove", "goingWell"],
   "additionalProperties": false
 }
