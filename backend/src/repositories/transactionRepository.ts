@@ -47,12 +47,15 @@ export const transactionRepository = {
   //   income   — month inflows, EXCLUDING reimbursements (not real income)
   //   expenses — month spending as a positive magnitude, counting only the
   //              user's own share: SUM(amount + sharedOwedTotal) for amount < 0
+  //   billsPaid — the part of expenses that came from recurring bills
   summarize: async (
     userId: string,
     from: Date,
     to: Date,
-  ): Promise<{ balance: number; income: number; expenses: number }> => {
-    const rows = await prisma.$queryRaw<{ balance: number; income: number; expenses: number }[]>`
+  ): Promise<{ balance: number; income: number; expenses: number; billsPaid: number }> => {
+    const rows = await prisma.$queryRaw<
+      { balance: number; income: number; expenses: number; billsPaid: number }[]
+    >`
       SELECT
         COALESCE(SUM("amount"), 0)::float8 AS balance,
         COALESCE(SUM("amount") FILTER (
@@ -61,11 +64,15 @@ export const transactionRepository = {
         ), 0)::float8 AS income,
         COALESCE(-SUM("amount" + "sharedOwedTotal") FILTER (
           WHERE "occurredAt" >= ${from} AND "occurredAt" < ${to} AND "amount" < 0
-        ), 0)::float8 AS expenses
+        ), 0)::float8 AS expenses,
+        COALESCE(-SUM("amount" + "sharedOwedTotal") FILTER (
+          WHERE "occurredAt" >= ${from} AND "occurredAt" < ${to} AND "amount" < 0
+            AND "recurringExpenseId" IS NOT NULL
+        ), 0)::float8 AS "billsPaid"
       FROM "Transaction"
       WHERE "userId" = ${userId} AND "deletedAt" IS NULL
     `;
-    return rows[0] ?? { balance: 0, income: 0, expenses: 0 };
+    return rows[0] ?? { balance: 0, income: 0, expenses: 0, billsPaid: 0 };
   },
 
   // A month's expenses with their notes, for the insights report. Capped so a

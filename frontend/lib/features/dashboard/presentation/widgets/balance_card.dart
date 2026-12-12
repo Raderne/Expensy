@@ -117,6 +117,11 @@ class _BudgetHeadline extends StatelessWidget {
           '${DateFormat('MMMM').format(month)}';
     } else if (pace.daysAfterToday == 0) {
       sub = 'Last day of the month';
+    } else if (pace.billsDue > 0) {
+      final bills = whole.format(pace.billsDue);
+      sub = pace.free > 0
+          ? 'About ${whole.format(pace.dailyAllowance)} a day, after $bills for bills'
+          : 'The rest is needed for $bills in bills';
     } else {
       final days = pace.daysAfterToday;
       sub =
@@ -196,7 +201,7 @@ class _PaceDetail extends StatelessWidget {
         Semantics(
           label:
               '${whole.format(pace.spent)} spent of ${whole.format(pace.budget)}. '
-              'Even pace is ${whole.format(pace.paceAmount)} by today.',
+              'Pace is ${whole.format(pace.paceAmount)} by today.',
           excludeSemantics: true,
           child: _PaceBar(pace: pace),
         ),

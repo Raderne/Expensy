@@ -47,6 +47,8 @@ class HomeWidgetService {
       'budget_is_set': false,
       'budget_amount': '',
       'budget_spent': '',
+      'budget_bills_paid': '',
+      'budget_bills_due': '',
       'budget_month': '',
       'tx_count': '0',
       for (var i = 0; i < maxRows; i++) ..._emptyRow(i),
@@ -83,6 +85,8 @@ Map<String, Object> dashboardWidgetData(DashboardState state) {
     'budget_is_set': budget.isSet,
     'budget_amount': budget.amount.toStringAsFixed(2),
     'budget_spent': budget.spent.toStringAsFixed(2),
+    'budget_bills_paid': budget.billsPaid.toStringAsFixed(2),
+    'budget_bills_due': budget.billsDue.toStringAsFixed(2),
     'budget_month': state.month,
     'tx_count': '${rows.length}',
     for (var i = 0; i < HomeWidgetService.maxRows; i++)

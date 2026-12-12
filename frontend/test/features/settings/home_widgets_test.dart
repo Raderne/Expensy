@@ -45,7 +45,13 @@ DashboardState _state(List<RecentTransaction> txs) => DashboardState(
     net: 0,
     income: 0,
     expenses: 0,
-    budget: BudgetInfo(amount: 2200, spent: 351.5, pct: 16),
+    budget: BudgetInfo(
+      amount: 2200,
+      spent: 351.5,
+      pct: 16,
+      billsPaid: 200,
+      billsDue: 75.25,
+    ),
   ),
   recentTransactions: txs,
   month: '2026-12',
@@ -80,6 +86,8 @@ void main() {
       expect(data['signed_in'], true);
       expect(data['budget_amount'], '2200.00');
       expect(data['budget_spent'], '351.50');
+      expect(data['budget_bills_paid'], '200.00');
+      expect(data['budget_bills_due'], '75.25');
       expect(data['budget_month'], '2026-12');
       expect(data['tx_count'], '2');
       expect(data['tx0_date'], '2026-12-05');

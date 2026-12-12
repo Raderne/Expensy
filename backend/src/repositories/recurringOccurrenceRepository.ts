@@ -97,6 +97,19 @@ export const recurringOccurrenceRepository = {
       },
     }),
 
+  // Bills still waiting to be confirmed that will land in [from, to).
+  findUnpaidExpenses: (userId: string, from: Date, to: Date) =>
+    prisma.recurringOccurrence.findMany({
+      where: {
+        userId,
+        recurringExpenseId: { not: null },
+        status: { in: [...PENDING_STATUSES] },
+        dueAt: { gte: from, lt: to },
+        deletedAt: null,
+      },
+      include: { recurringExpense: { include: { shares: true } } },
+    }),
+
   // Cancel all non-confirmed occurrences when their parent rule is deleted.
   // Confirmed occurrences are left intact — they already have a Transaction.
   cancelForRule: (

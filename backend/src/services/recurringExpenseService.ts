@@ -1,6 +1,6 @@
 import { Prisma } from '../lib/prismaTypes.js';
 import { AppError } from '../lib/errors.js';
-import { totalOwedForShares } from '../lib/shares.js';
+import { totalOwedForShares, type ShareLike } from '../lib/shares.js';
 import { categoryRepository } from '../repositories/categoryRepository.js';
 import { contactRepository } from '../repositories/contactRepository.js';
 import {
@@ -333,6 +333,36 @@ export const recurringExpenseService = {
         });
       }
     }
+  },
+
+  // The user's own share of bills that will still be charged in [from, to):
+  // prompts not confirmed yet, plus later charges that have no prompt so far.
+  async unpaidBills(userId: string, from: Date, to: Date): Promise<number> {
+    const [waiting, rules] = await Promise.all([
+      recurringOccurrenceRepository.findUnpaidExpenses(userId, from, to),
+      recurringExpenseRepository.findActiveByUser(userId),
+    ]);
+    const ownShare = (amount: Prisma.Decimal, shares: ShareLike[]): Prisma.Decimal =>
+      Prisma.Decimal.max(0, amount.minus(totalOwedForShares(shares, amount)));
+
+    let total = new Prisma.Decimal(0);
+    for (const o of waiting) total = total.plus(ownShare(o.amount, o.recurringExpense!.shares));
+
+    // Prompts exist up to today, so only look at the days after it.
+    const tomorrow = addDays(startOfDay(new Date()), 1);
+    for (const rule of rules) {
+      const charges = occurrencesBetween(
+        {
+          frequency: rule.frequency as RecurrenceFrequency,
+          anchorDate: rule.anchorDate,
+          intervalDays: rule.intervalDays,
+        },
+        tomorrow,
+        to,
+      ).filter((d) => d >= from && d < to);
+      total = total.plus(ownShare(rule.amount, rule.shares).times(charges.length));
+    }
+    return total.toNumber();
   },
 
   async listUpcoming(userId: string, limit: number): Promise<UpcomingBillDto[]> {

@@ -357,11 +357,20 @@ const VERDICT_LABELS: Record<VerdictTone, string> = {
   over: 'Over the line',
 };
 
-const verdictTone = (scorecard: Scorecard, progress: number): VerdictTone => {
-  const { budgetPct, savingsRatePct, income, net } = scorecard;
+const verdictTone = (
+  scorecard: Scorecard,
+  progress: number,
+  bills: { paid: number; due: number },
+): VerdictTone => {
+  const { budgetAmount, budgetPct, expenses, savingsRatePct, income, net } = scorecard;
   if ((budgetPct != null && budgetPct > 100) || (income > 0 && net < 0)) return 'over';
-  // Mid-month, compare spending with how much of the month has gone by.
-  const overPace = budgetPct != null && progress < 1 && budgetPct > Math.round(progress * 100) + 10;
+  // Mid-month, set this month's bills aside and compare the rest of the spending
+  // with how much of the month has gone by, as Home does. 10% of slack.
+  const overPace =
+    budgetAmount != null &&
+    progress < 1 &&
+    expenses >
+      bills.paid + (budgetAmount - bills.paid - bills.due) * progress + budgetAmount * 0.1;
   if (overPace || (savingsRatePct != null && savingsRatePct < 10 && progress >= 1)) return 'watch';
   if (savingsRatePct != null && savingsRatePct >= 20 && (budgetPct == null || budgetPct <= 100)) {
     return 'strong';
@@ -634,7 +643,13 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
   }
 
   const verdict: Verdict = (() => {
-    const tone = verdictTone(scorecard, progress);
+    const tone = verdictTone(scorecard, progress, {
+      paid: (input.expenses ?? []).reduce((sum, e) => sum + (e.recurring ? e.amount : 0), 0),
+      due: input.upcoming.reduce(
+        (sum, u) => sum + (u.dueAt.startsWith(input.month) ? u.amount : 0),
+        0,
+      ),
+    });
     return { tone, label: VERDICT_LABELS[tone] };
   })();
 

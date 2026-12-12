@@ -30,7 +30,9 @@ export interface DashboardSummary {
   net: number;
   income: number;
   expenses: number;
-  budget: { amount: number; spent: number; pct: number };
+  // billsPaid is the part of spent that came from recurring bills; billsDue is
+  // what bills will still take this month. The app sets both aside for pace.
+  budget: { amount: number; spent: number; pct: number; billsPaid: number; billsDue: number };
 }
 
 export interface CategoryDto {
@@ -57,11 +59,12 @@ export const dashboardService = {
     await recurringExpenseService.ensureMaterialized(userId);
     const { from, to } = parseMonth(month);
 
-    const [totals, monthly, template, openingBalance] = await Promise.all([
+    const [totals, monthly, template, openingBalance, billsDue] = await Promise.all([
       transactionRepository.summarize(userId, from, to),
       monthlyBudgetRepository.findByUserMonth(userId, month),
       budgetRepository.findByUser(userId),
       userRepository.getOpeningBalance(userId),
+      recurringExpenseService.unpaidBills(userId, from, to),
     ]);
 
     // Flat offset: the user's starting bank balance plus their lifetime ledger.
@@ -86,7 +89,13 @@ export const dashboardService = {
 
     const pct = budgetAmount > 0 ? Math.min(100, Math.round((expenses / budgetAmount) * 100)) : 0;
 
-    return { balance, net, income, expenses, budget: { amount: budgetAmount, spent: expenses, pct } };
+    return {
+      balance,
+      net,
+      income,
+      expenses,
+      budget: { amount: budgetAmount, spent: expenses, pct, billsPaid: totals.billsPaid, billsDue },
+    };
   },
 
   async getRecentTransactions(userId: string, limit: number): Promise<RecentTx[]> {

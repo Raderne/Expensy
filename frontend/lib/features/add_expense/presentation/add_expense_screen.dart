@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -131,9 +133,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         impact = 'This puts you ${money.format(-left)} over budget';
       } else if (amount > 0) {
         final days = pace.daysAfterToday + 1; // today still counts
-        impact =
-            'Leaves ${money.format(left)} · about '
-            '${formatMoney(left / days, decimalDigits: 0)} a day';
+        final perDay = formatMoney(
+          math.max(0, left - pace.billsDue) / days,
+          decimalDigits: 0,
+        );
+        impact = pace.billsDue > 0
+            ? 'Leaves ${money.format(left)} · $perDay a day after bills'
+            : 'Leaves ${money.format(left)} · about $perDay a day';
       } else {
         impact = '${money.format(left)} left this month';
       }

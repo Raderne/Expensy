@@ -191,6 +191,22 @@ describe('financial snapshot', () => {
     expect(snapshot.nextMove).toMatchObject({ amount: 115, basis: 'monthly_need' });
   });
 
+  it('sets bills aside when judging a month in progress', () => {
+    const months = base().months.slice(0, -1);
+    const verdict = (recurring: boolean) =>
+      buildFinancialSnapshot(
+        base({
+          months: [...months, { month: '2026-06', income: 3000, expenses: 1300, budgetAmount: 2400 }],
+          expenses: [expense('t1', 1200, 'Rent June', { recurring }), expense('t2', 100, 'Food')],
+          upcoming: [],
+          monthProgress: 0.1,
+          now: '2026-06-03T00:00:00.000Z',
+        }),
+      ).verdict.tone;
+    expect(verdict(true)).not.toBe('watch');
+    expect(verdict(false)).toBe('watch');
+  });
+
   it('has no next move when nothing is left over', () => {
     expect(buildFinancialSnapshot(base({ monthlyBudget: { allocated: 0, closed: false } })).nextMove).toBeNull();
   });

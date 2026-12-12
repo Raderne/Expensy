@@ -46,17 +46,21 @@ class BudgetWidgetProvider : BlockWidgetProvider("budget") {
         }
 
         val spent = amount(data.getString("budget_spent", null))
+        val billsPaid = amount(data.getString("budget_bills_paid", null))
+        val billsDue = amount(data.getString("budget_bills_due", null))
         val left = budget - spent
         val day = today.get(Calendar.DAY_OF_MONTH)
         val days = today.getActualMaximum(Calendar.DAY_OF_MONTH)
         val after = days - day
-        // Same rules as BudgetPace in the app.
+        // Same rules as BudgetPace in the app: bills are set aside, the rest is
+        // spread evenly over the month.
+        val target = (billsPaid + (budget - billsPaid - billsDue) * day / days).coerceAtLeast(0.0)
         val pace = when {
             left < 0 -> Pace.OVER
-            spent <= budget * day / days + 0.005 -> Pace.ON
+            spent <= target + 0.005 -> Pace.ON
             else -> Pace.AHEAD
         }
-        val perDay = "${usd(left.coerceAtLeast(0.0) / after.coerceAtLeast(1))}/day"
+        val perDay = "${usd((left - billsDue).coerceAtLeast(0.0) / after.coerceAtLeast(1))}/day"
         val daysText = "$after ${if (after == 1) "day" else "days"}"
         val tag = when (pace) {
             Pace.ON -> "On pace"
@@ -66,6 +70,7 @@ class BudgetWidgetProvider : BlockWidgetProvider("budget") {
         val sub = when {
             after == 0 -> "Last day"
             pace == Pace.OVER -> "$daysText to go"
+            billsDue > 0 -> "$perDay after bills"
             else -> "$perDay · $daysText"
         }
         val used = "${usd(spent)} of ${usd(budget)}"
@@ -90,7 +95,7 @@ class BudgetWidgetProvider : BlockWidgetProvider("budget") {
                 else -> tone
             }
             val fraction = (spent / budget).toFloat()
-            val mark = if (pace == Pace.OVER) null else day.toFloat() / days
+            val mark = if (pace == Pace.OVER) null else (target / budget).toFloat().coerceAtMost(1f)
 
             block(if (colored) tone else look.card)
 

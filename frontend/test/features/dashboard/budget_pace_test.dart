@@ -44,4 +44,52 @@ void main() {
     expect(p.dailyAllowance, 0);
     expect(p.spentFraction, 1.0);
   });
+
+  group('with recurring bills', () {
+    BudgetPace on(int day, double spent, double paid, double due) =>
+        BudgetPace.of(
+          BudgetInfo(
+            amount: 2200,
+            spent: spent,
+            pct: 0,
+            billsPaid: paid,
+            billsDue: due,
+          ),
+          DateTime(2026, 12, day),
+        );
+
+    test('rent paid on the 1st is on pace', () {
+      final p = on(1, 900, 900, 0);
+      expect(p.paceAmount, closeTo(900 + 1300 / 31, 1e-9));
+      expect(p.onPace, isTrue);
+      expect(p.spentFraction, lessThan(p.paceFraction));
+    });
+
+    test('everyday spending above its own share is over pace', () {
+      // 1,300 for everyday spending: 503 by the 12th.
+      expect(on(12, 900 + 500, 900, 0).onPace, isTrue);
+      expect(on(12, 900 + 510, 900, 0).onPace, isFalse);
+    });
+
+    test('paying a bill that was held back changes neither figure', () {
+      final before = on(12, 400, 0, 900);
+      final after = on(12, 1300, 900, 0);
+      expect(before.onPace, after.onPace);
+      expect(before.dailyAllowance, closeTo(900 / 19, 1e-9));
+      expect(after.dailyAllowance, closeTo(before.dailyAllowance, 1e-9));
+    });
+
+    test('bills larger than the budget leave nothing a day', () {
+      final p = on(5, 1000, 1000, 1500);
+      expect(p.isOver, isFalse);
+      expect(p.onPace, isFalse);
+      expect(p.dailyAllowance, 0);
+    });
+
+    test('summaries without bill figures still read', () {
+      final info = BudgetInfo.fromJson(const {'amount': 100, 'spent': 5, 'pct': 5});
+      expect(info.billsPaid, 0);
+      expect(info.billsDue, 0);
+    });
+  });
 }

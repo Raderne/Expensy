@@ -143,6 +143,7 @@ vi.mock('../src/repositories/recurringOccurrenceRepository.js', () => ({
     }),
     updateSnapshotForRule: vi.fn(async () => ({ count: 0 })),
     findActivePostponed: vi.fn(async () => []),
+    findUnpaidExpenses: vi.fn(async () => []),
     cancelForRule: vi.fn(async () => ({ count: 0 })),
   },
 }));
@@ -189,6 +190,7 @@ vi.mock('../src/repositories/transactionRepository.js', () => ({
         balance: lifetime.toNumber(),
         income: income.toNumber(),
         expenses: expenses.negated().toNumber(),
+        billsPaid: 0,
       };
     }),
   },
