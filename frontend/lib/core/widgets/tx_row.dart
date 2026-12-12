@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -34,6 +33,9 @@ class TxRow extends StatelessWidget {
   /// When true, renders a "Reimbursement" tag instead of the income styling.
   final bool isReimbursement;
 
+  /// What was paid in another currency, like "$24".
+  final String? original;
+
   const TxRow({
     super.key,
     required this.label,
@@ -46,16 +48,18 @@ class TxRow extends StatelessWidget {
     this.pending = false,
     this.sharedOwedTotal = 0,
     this.isReimbursement = false,
+    this.original,
   });
 
   @override
   Widget build(BuildContext context) {
     final isIncome = amount >= 0;
-    final money = NumberFormat.simpleCurrency(locale: 'en_US');
+    final money = moneyFormat();
     final sign = isIncome ? '+' : kMinus;
     final formatted = '$sign${money.format(amount.abs())}';
     final hasNote = note != null && note!.trim().isNotEmpty;
     final title = hasNote ? note!.trim() : label;
+    final detail = [if (hasNote) label, ?original].join(' · ');
 
     return Opacity(
       opacity: pending ? 0.6 : 1,
@@ -98,10 +102,10 @@ class TxRow extends StatelessWidget {
                       ],
                     ],
                   ),
-                  if (hasNote) ...[
+                  if (detail.isNotEmpty) ...[
                     const SizedBox(height: 2),
                     Text(
-                      label,
+                      detail,
                       style: AppTextStyles.muted,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

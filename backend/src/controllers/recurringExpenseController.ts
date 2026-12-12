@@ -6,6 +6,7 @@ import {
   updateRecurringExpenseBodySchema,
   upcomingBillsQuerySchema,
 } from '../schemas/recurringExpenses.js';
+import { exchangeRateService } from '../services/exchangeRateService.js';
 import { recurringExpenseService } from '../services/recurringExpenseService.js';
 
 const requireUserId = (req: Request): string => {
@@ -43,6 +44,12 @@ export const recurringExpenseController = {
     const { id } = recurringExpenseIdParamsSchema.parse(req.params);
     await recurringExpenseService.delete(userId, id);
     res.status(204).send();
+  },
+
+  // What one unit of each foreign currency is likely to cost the user.
+  async exchangeRates(req: Request, res: Response): Promise<void> {
+    const rates = await exchangeRateService.list(requireUserId(req));
+    res.json({ rates });
   },
 
   async upcoming(req: Request, res: Response): Promise<void> {

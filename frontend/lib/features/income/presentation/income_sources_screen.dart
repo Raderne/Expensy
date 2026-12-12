@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../core/money.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -24,10 +24,7 @@ class IncomeSourcesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final incomeAsync = ref.watch(incomeControllerProvider);
     final sources = incomeAsync.value ?? const <RecurringIncome>[];
-    final money = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-      decimalDigits: 0,
-    );
+    final money = moneyFormat(decimalDigits: 0);
 
     return Scaffold(
       backgroundColor: AppColors.background,

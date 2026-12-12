@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/money.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -204,10 +205,7 @@ class _TotalBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-      decimalDigits: 0,
-    );
+    final money = moneyFormat(decimalDigits: 0);
     final active = rules.where((r) => r.isActive);
     RecurringExpense? next;
     DateTime? nextAt;
@@ -247,10 +245,10 @@ class _RuleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-      decimalDigits: 2,
-    );
+    final own = formatIn(rule.amount, rule.currency);
+    final price = rule.currency == kBaseCurrency
+        ? own
+        : '$own (about ${formatMoney(rule.baseAmount, decimalDigits: 0)})';
     final color =
         AppColors.categories[rule.categoryKey]?.color ??
         AppColors.categories['subscriptions']!.color;
@@ -260,7 +258,7 @@ class _RuleCard extends StatelessWidget {
       icon: kCategoryIcons[rule.categoryKey] ?? Icons.autorenew_rounded,
       color: color,
       title: rule.label,
-      subtitle: '${money.format(rule.amount)} · ${_cadenceLabel(rule)}',
+      subtitle: '$price · ${_cadenceLabel(rule)}',
       meta: next == null ? null : 'Next ${DateFormat('MMM d').format(next)}',
       active: rule.isActive,
       onTap: onEdit,

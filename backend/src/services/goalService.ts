@@ -276,7 +276,7 @@ export const goalService = {
       targetAmount: round2(targetAmount),
       savedAmount: round2(savedAmount),
       remaining: round2(remaining),
-      currency: '',
+      currency: 'DH',
       targetDate: goal!.targetDate
         ? goal!.targetDate.toISOString().slice(0, 10)
         : 'none set',

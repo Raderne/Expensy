@@ -30,6 +30,11 @@ recurringExpensesRouter.delete(
   asyncHandler(recurringExpenseController.remove),
 );
 recurringExpensesRouter.get(
+  '/me/exchange-rates',
+  requireAuth,
+  asyncHandler(recurringExpenseController.exchangeRates),
+);
+recurringExpensesRouter.get(
   '/me/expenses/upcoming',
   requireAuth,
   asyncHandler(recurringExpenseController.upcoming),

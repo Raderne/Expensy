@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../core/data/categories_repository.dart';
 import '../../../core/layout/breakpoints.dart';
@@ -128,7 +127,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     if (budget != null && budget.isSet) {
       final pace = BudgetPace.of(budget, DateTime.now());
       final left = pace.left - amount;
-      final money = NumberFormat.simpleCurrency(locale: 'en_US');
+      final money = moneyFormat();
       if (left < 0) {
         impact = 'This puts you ${money.format(-left)} over budget';
       } else if (amount > 0) {

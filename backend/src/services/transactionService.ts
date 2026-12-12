@@ -37,6 +37,9 @@ export interface TransactionDto {
   recurringIncomeId: string | null;
   sharedOwedTotal: number;
   isReimbursement: boolean;
+  // What was paid in another currency, when it wasn't dirhams.
+  originalAmount: number | null;
+  originalCurrency: string | null;
   splits: SplitDto[];
   category: { id: string; key: string; label: string; abbr: string; color: string; bgTint: string };
 }
@@ -49,6 +52,8 @@ interface RawTx {
   recurringIncomeId: string | null;
   sharedOwedTotal: Prisma.Decimal;
   isReimbursement: boolean;
+  originalAmount: Prisma.Decimal | null;
+  originalCurrency: string | null;
   splits?: Parameters<typeof toSplitDto>[0][];
   category: { id: string; key: string; label: string; abbr: string; color: string; bgTint: string };
 }
@@ -61,6 +66,8 @@ const toDto = (t: RawTx): TransactionDto => ({
   recurringIncomeId: t.recurringIncomeId,
   sharedOwedTotal: t.sharedOwedTotal.toNumber(),
   isReimbursement: t.isReimbursement,
+  originalAmount: t.originalAmount?.toNumber() ?? null,
+  originalCurrency: t.originalCurrency ?? null,
   splits: (t.splits ?? []).map(toSplitDto),
   category: {
     id: t.category.id,

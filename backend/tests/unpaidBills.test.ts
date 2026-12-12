@@ -10,6 +10,14 @@ vi.mock('../src/repositories/recurringOccurrenceRepository.js', () => ({
 vi.mock('../src/repositories/recurringExpenseRepository.js', () => ({
   recurringExpenseRepository: { findActiveByUser },
 }));
+vi.mock('../src/repositories/exchangeRateRepository.js', () => ({
+  exchangeRateRepository: {
+    findLatest: vi.fn(async () => ({ rate: new Prisma.Decimal(10), date: new Date() })),
+  },
+}));
+vi.mock('../src/repositories/transactionRepository.js', () => ({
+  transactionRepository: { findLastInCurrency: vi.fn(async () => null) },
+}));
 vi.mock('../src/repositories/categoryRepository.js', () => ({ categoryRepository: {} }));
 vi.mock('../src/repositories/contactRepository.js', () => ({ contactRepository: {} }));
 
@@ -21,7 +29,8 @@ const rule = (
   frequency: string,
   anchorDate: Date,
   shares: { shareType: string; shareValue: Prisma.Decimal }[] = [],
-) => ({ amount: dec(amount), frequency, intervalDays: null, anchorDate, shares });
+  currency = 'MAD',
+) => ({ amount: dec(amount), currency, frequency, intervalDays: null, anchorDate, shares });
 
 // December, as the dashboard asks for it.
 const from = new Date(Date.UTC(2026, 11, 1));
@@ -51,6 +60,14 @@ describe('recurringExpenseService.unpaidBills', () => {
     findActiveByUser.mockResolvedValue([daily]); // due today, so it has a prompt
     findUnpaidExpenses.mockResolvedValue([{ amount: dec(45), recurringExpense: daily }]);
     expect(await unpaid()).toBe(45);
+  });
+
+  it('converts bills in another currency', async () => {
+    findActiveByUser.mockResolvedValue([
+      rule(24, 'MONTHLY', new Date(2026, 0, 20), [], 'USD'),
+      rule(50, 'MONTHLY', new Date(2026, 0, 21)),
+    ]);
+    expect(await unpaid()).toBe(290);
   });
 
   it("leaves out other people's share", async () => {

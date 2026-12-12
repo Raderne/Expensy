@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../dashboard/application/dashboard_controller.dart';
@@ -17,7 +17,11 @@ import '../../domain/owed_overview.dart';
 class SettleSheet extends ConsumerStatefulWidget {
   final OwedSplit split;
   final String contactName;
-  const SettleSheet({super.key, required this.split, required this.contactName});
+  const SettleSheet({
+    super.key,
+    required this.split,
+    required this.contactName,
+  });
 
   @override
   ConsumerState<SettleSheet> createState() => _SettleSheetState();
@@ -32,7 +36,9 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
   @override
   void initState() {
     super.initState();
-    _amount = TextEditingController(text: widget.split.remaining.toStringAsFixed(2));
+    _amount = TextEditingController(
+      text: widget.split.remaining.toStringAsFixed(2),
+    );
   }
 
   @override
@@ -51,7 +57,9 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
       _error = null;
     });
     try {
-      await ref.read(sharedRepositoryProvider).recordReimbursement(
+      await ref
+          .read(sharedRepositoryProvider)
+          .recordReimbursement(
             splitId: widget.split.splitId,
             amount: _value,
             idempotencyKey: _idempotencyKey,
@@ -63,7 +71,10 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
       ref.invalidate(transactionsControllerProvider);
       if (mounted) Navigator.of(context).pop(true);
     } catch (_) {
-      setState(() => _error = "Couldn't record repayment. Check your connection and try again.");
+      setState(
+        () => _error =
+            "Couldn't record repayment. Check your connection and try again.",
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -71,7 +82,7 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
+    final money = moneyFormat();
     return EditSheetShell(
       title: 'Record repayment',
       caption: '${widget.contactName} · ${widget.split.label}',
@@ -91,17 +102,27 @@ class _SettleSheetState extends ConsumerState<SettleSheet> {
             ),
             child: Row(
               children: [
-                Text('Still owed', style: AppTextStyles.label.copyWith(color: AppColors.primaryInk)),
+                Text(
+                  'Still owed',
+                  style: AppTextStyles.label.copyWith(
+                    color: AppColors.primaryInk,
+                  ),
+                ),
                 const Spacer(),
                 Text(
                   money.format(widget.split.remaining),
-                  style: AppTextStyles.labelStrong.copyWith(color: AppColors.primaryInk),
+                  style: AppTextStyles.labelStrong.copyWith(
+                    color: AppColors.primaryInk,
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          Text('Amount received', style: AppTextStyles.label.copyWith(color: AppColors.inkMid)),
+          Text(
+            'Amount received',
+            style: AppTextStyles.label.copyWith(color: AppColors.inkMid),
+          ),
           const SizedBox(height: 6),
           TextField(
             controller: _amount,

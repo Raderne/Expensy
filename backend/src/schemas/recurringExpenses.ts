@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { BASE_CURRENCY, FOREIGN_CURRENCIES } from '../lib/currency.js';
 
 const amountSchema = z.number().positive().max(1_000_000);
+const currencySchema = z.enum([BASE_CURRENCY, ...FOREIGN_CURRENCIES]);
 const labelSchema = z.string().trim().min(1).max(40);
 const frequencySchema = z.enum(['WEEKLY', 'BIWEEKLY', 'MONTHLY', 'CUSTOM']);
 const intervalDaysSchema = z.number().int().min(1).max(365);
@@ -43,6 +45,8 @@ export const createRecurringExpenseBodySchema = z
   .object({
     label: labelSchema,
     amount: amountSchema,
+    // What `amount` is in. Dirhams when left out.
+    currency: currencySchema.optional(),
     categoryId: z.string().min(1).optional(),
     frequency: frequencySchema,
     intervalDays: intervalDaysSchema.optional(),
@@ -70,6 +74,7 @@ export const updateRecurringExpenseBodySchema = z
   .object({
     label: labelSchema.optional(),
     amount: amountSchema.optional(),
+    currency: currencySchema.optional(),
     categoryId: z.string().min(1).optional(),
     frequency: frequencySchema.optional(),
     intervalDays: intervalDaysSchema.nullable().optional(),

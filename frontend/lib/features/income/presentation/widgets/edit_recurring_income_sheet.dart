@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../dashboard/application/dashboard_controller.dart';
@@ -147,7 +148,10 @@ class _EditRecurringIncomeSheetState
               fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
-            decoration: _fieldDecoration(hint: '5,200', prefix: '\$'),
+            decoration: _fieldDecoration(
+              hint: '5,200',
+              suffix: kCurrencySymbol,
+            ),
           ),
           const SizedBox(height: 12),
           Text(
@@ -195,10 +199,10 @@ class _EditRecurringIncomeSheetState
     );
   }
 
-  InputDecoration _fieldDecoration({required String hint, String? prefix}) {
+  InputDecoration _fieldDecoration({required String hint, String? suffix}) {
     return InputDecoration(
-      prefixText: prefix,
-      prefixStyle: prefix != null
+      suffixText: suffix,
+      suffixStyle: suffix != null
           ? AppTextStyles.body.copyWith(
               color: AppColors.inkMid,
               fontSize: 18,

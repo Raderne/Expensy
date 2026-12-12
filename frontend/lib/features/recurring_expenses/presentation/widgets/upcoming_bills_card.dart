@@ -37,9 +37,7 @@ class UpcomingBillsCard extends ConsumerWidget {
                 const Spacer(),
                 Text(
                   'Manage →',
-                  style: AppTextStyles.label.copyWith(
-                    color: AppColors.accent,
-                  ),
+                  style: AppTextStyles.label.copyWith(color: AppColors.accent),
                 ),
                 const SizedBox(width: 4),
               ],
@@ -48,9 +46,7 @@ class UpcomingBillsCard extends ConsumerWidget {
             ...List.generate(list.length, (i) {
               final b = list[i];
               return Padding(
-                padding: EdgeInsets.only(
-                  bottom: i == list.length - 1 ? 0 : 10,
-                ),
+                padding: EdgeInsets.only(bottom: i == list.length - 1 ? 0 : 10),
                 child: _BillRow(bill: b),
               );
             }),
@@ -71,7 +67,7 @@ class _BillRow extends StatelessWidget {
         AppColors.categories[bill.categoryKey]?.color ??
         _parseHex(bill.categoryColor) ??
         AppColors.primary;
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
+    final money = moneyFormat();
     return Row(
       children: [
         Container(
@@ -91,7 +87,10 @@ class _BillRow extends StatelessWidget {
                 style: AppTextStyles.bodyStrong,
               ),
               Text(
-                _relativeDate(bill.occurredAt),
+                bill.currency == kBaseCurrency
+                    ? _relativeDate(bill.occurredAt)
+                    : '${_relativeDate(bill.occurredAt)} · '
+                          '${formatIn(bill.originalAmount, bill.currency)}',
                 style: AppTextStyles.muted.copyWith(fontSize: 11.5),
               ),
             ],

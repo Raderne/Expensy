@@ -49,11 +49,7 @@ class RecentTransactionsSection extends StatelessWidget {
           if (transactions.isNotEmpty)
             ...List.generate(transactions.length, (i) {
               final t = transactions[i];
-              return Column(
-                children: [
-                  _RecentTile(transaction: t),
-                ],
-              );
+              return Column(children: [_RecentTile(transaction: t)]);
             }),
         ],
       ),
@@ -103,8 +99,9 @@ class _RecentTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = transaction;
     final isIncome = t.amount >= 0;
-    final money = NumberFormat.simpleCurrency(locale: 'en_US');
-    final formatted = '${isIncome ? '+' : kMinus}${money.format(t.amount.abs())}';
+    final money = moneyFormat();
+    final formatted =
+        '${isIncome ? '+' : kMinus}${money.format(t.amount.abs())}';
     final hasNote = t.note != null && t.note!.trim().isNotEmpty;
     // Note first (what people remember), category underneath — same as List.
     final title = hasNote ? t.note!.trim() : t.category.label;

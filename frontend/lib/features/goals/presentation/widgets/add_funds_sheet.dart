@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../profile/presentation/widgets/edit_sheet_shell.dart';
@@ -83,7 +83,7 @@ class _AddFundsSheetState extends ConsumerState<AddFundsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final money = moneyFormat(decimalDigits: 0);
     final g = widget.goal;
     return EditSheetShell(
       title: 'Add funds',
@@ -105,8 +105,8 @@ class _AddFundsSheetState extends ConsumerState<AddFundsSheet> {
           fontWeight: FontWeight.w700,
         ),
         decoration: InputDecoration(
-          prefixText: '\$',
-          prefixStyle: AppTextStyles.body.copyWith(
+          suffixText: kCurrencySymbol,
+          suffixStyle: AppTextStyles.body.copyWith(
             color: AppColors.inkMid,
             fontSize: 18,
             fontWeight: FontWeight.w700,

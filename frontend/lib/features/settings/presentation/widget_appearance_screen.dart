@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/money.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -239,7 +240,7 @@ Color _cardOf(WidgetLook look) => look == WidgetLook.glass
 Color _softOf(WidgetLook look) =>
     look == WidgetLook.glass ? const Color(0xFFDEDDE6) : AppColors.inkLight;
 
-final _usd = NumberFormat.simpleCurrency(locale: 'en_US', decimalDigits: 0);
+final _money = moneyFormat(decimalDigits: 0);
 
 class _Preview extends ConsumerWidget {
   final WidgetType type;
@@ -409,7 +410,7 @@ class _BudgetPreview extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              _usd.format(pace.left.abs()),
+              _money.format(pace.left.abs()),
               style: AppTextStyles.moneyDisplay(size: 38, color: ink),
             ),
           ),
@@ -425,7 +426,7 @@ class _BudgetPreview extends StatelessWidget {
                 : Colors.white.withValues(alpha: 0.16),
           ),
           Text(
-            '${_usd.format(pace.spent)} of ${_usd.format(pace.budget)}',
+            '${_money.format(pace.spent)} of ${_money.format(pace.budget)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: small,
@@ -548,7 +549,7 @@ class _LatestPreview extends StatelessWidget {
     final colored = look == WidgetLook.color;
     final ink = colored ? Colors.white : AppColors.ink;
     final soft = colored ? Colors.white.withValues(alpha: 0.86) : _softOf(look);
-    final money = NumberFormat.simpleCurrency(locale: 'en_US');
+    final money = moneyFormat();
     return _Block(
       color: colored ? AppColors.primary : _cardOf(look),
       width: double.infinity,

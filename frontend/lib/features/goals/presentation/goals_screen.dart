@@ -229,10 +229,7 @@ class _TotalBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-      decimalDigits: 0,
-    );
+    final money = moneyFormat(decimalDigits: 0);
     final target = goals.totalTarget;
     final monthly = goals.monthlySavings;
     final count = goals.length;
@@ -365,10 +362,7 @@ class _GoalBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-      decimalDigits: 0,
-    );
+    final money = moneyFormat(decimalDigits: 0);
     final color = goal.colorValue;
     final fg = AppColors.onFill(color);
     final soft = fg.withValues(alpha: 0.8);

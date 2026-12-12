@@ -91,10 +91,10 @@ void main() {
       expect(data['budget_month'], '2026-12');
       expect(data['tx_count'], '2');
       expect(data['tx0_date'], '2026-12-05');
-      expect(data['tx0_amount'], '−\$23.40');
+      expect(data['tx0_amount'], '−23.40\u00A0DH');
       expect(data['tx0_color'], '#ff7a2f');
       expect(data['tx0_icon'], '${Icons.restaurant_rounded.codePoint}');
-      expect(data['tx1_amount'], '+\$50.00');
+      expect(data['tx1_amount'], '+50.00\u00A0DH');
       expect(data['tx1_income'], true);
       // A custom category has no icon; the widget draws its letters instead.
       expect(data['tx1_icon'], '');
@@ -115,7 +115,7 @@ void main() {
       final data = goalWidgetData([_goal('Laptop', 900), _goal('Trip', 340)]);
       expect(data['goal_name'], 'Trip');
       expect(data['goal_pct'], '34');
-      expect(data['goal_left'], '\$660 to go');
+      expect(data['goal_left'], '660\u00A0DH to go');
       expect(
         goalWidgetData([_goal('Trip', 1200)])['goal_left'],
         'Goal reached',
@@ -170,7 +170,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('\$1,849'), findsOneWidget);
+    expect(find.text('1,849\u00A0DH'), findsOneWidget);
     expect(find.text('Japan trip'), findsOneWidget);
     expect(find.text('Lunch'), findsOneWidget);
     expect(tester.takeException(), isNull);

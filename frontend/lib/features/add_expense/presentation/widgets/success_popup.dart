@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../dashboard/domain/recent_transaction.dart';
@@ -84,7 +85,7 @@ class _SuccessCard extends StatelessWidget {
                 Text('Expense Saved!', style: AppTextStyles.titleL),
                 const SizedBox(height: 6),
                 Text(
-                  '-\$$amount · ${transaction.category.label}',
+                  '$kMinus$amount $kCurrencySymbol · ${transaction.category.label}',
                   style: AppTextStyles.body,
                   textAlign: TextAlign.center,
                 ),

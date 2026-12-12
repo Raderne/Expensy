@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/money.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -24,7 +25,7 @@ class OwedOverviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(owedControllerProvider);
     final topInset = MediaQuery.paddingOf(context).top;
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
+    final money = moneyFormat();
     final total = async.value?.totalOutstanding ?? 0;
 
     return Scaffold(
@@ -129,7 +130,7 @@ class _ContactGroup extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
+    final money = moneyFormat();
     final avatarContact = Contact(
       id: contact.contactId,
       name: contact.contactName,
@@ -190,7 +191,7 @@ class _SplitRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
+    final money = moneyFormat();
     final progress = split.owedAmount > 0
         ? split.settledAmount / split.owedAmount
         : 0.0;

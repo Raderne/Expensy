@@ -102,6 +102,13 @@ export const transactionRepository = {
       include: { category: true, splits: { include: { contact: true } } },
     }),
 
+  // The payment most recently recorded in a foreign currency.
+  findLastInCurrency: (userId: string, currency: string) =>
+    prisma.transaction.findFirst({
+      where: { userId, originalCurrency: currency },
+      orderBy: [{ createdAt: 'desc' }],
+    }),
+
   // Creates a transaction and, when `splits` are provided, its TransactionSplit
   // rows atomically. `sharedOwedTotal` should equal the sum of split owedAmounts
   // so spending aggregations can subtract the portion owed by others.
@@ -113,6 +120,7 @@ export const transactionRepository = {
     occurredAt: Date;
     recurringIncomeId?: string;
     recurringExpenseId?: string;
+    original?: { amount: Prisma.Decimal; currency: string; exchangeRate: Prisma.Decimal };
     sharedOwedTotal?: Prisma.Decimal;
     isReimbursement?: boolean;
     splits?: { contactId: string; owedAmount: Prisma.Decimal }[];
@@ -125,6 +133,9 @@ export const transactionRepository = {
       occurredAt: input.occurredAt,
       recurringIncomeId: input.recurringIncomeId,
       recurringExpenseId: input.recurringExpenseId,
+      originalAmount: input.original?.amount,
+      originalCurrency: input.original?.currency,
+      exchangeRate: input.original?.exchangeRate,
       sharedOwedTotal: input.sharedOwedTotal,
       isReimbursement: input.isReimbursement,
     };

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:intl/intl.dart';
 
+import '../money.dart';
 import '../../features/dashboard/application/dashboard_controller.dart';
 import '../../features/dashboard/domain/recent_transaction.dart';
 import '../../features/goals/domain/goal.dart';
@@ -124,11 +125,11 @@ Goal? widgetGoal(List<Goal> goals) => goals.isEmpty
 
 String goalLeftLabel(Goal goal) => goal.isComplete
     ? 'Goal reached'
-    : '${NumberFormat.simpleCurrency(locale: 'en_US', decimalDigits: 0).format(goal.remaining)} to go';
+    : '${moneyFormat(decimalDigits: 0).format(goal.remaining)} to go';
 
 Map<String, Object> _row(int i, RecentTransaction t) {
   final income = t.amount >= 0;
-  final money = NumberFormat.simpleCurrency(locale: 'en_US');
+  final money = moneyFormat();
   return {
     'tx${i}_label': t.category.label,
     'tx${i}_note': t.note ?? '',

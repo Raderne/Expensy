@@ -79,9 +79,9 @@ vi.mock('../src/services/analyticsService.js', () => ({
 vi.mock('../src/services/recurringExpenseService.js', () => ({
   recurringExpenseService: {
     list: vi.fn(async () => [
-      { id: 'r1', categoryId: 'c9', label: 'Rent', amount: 1200, frequency: 'MONTHLY', intervalDays: null, isActive: true },
-      { id: 'r2', categoryId: 'c9', label: 'Gym', amount: 40, frequency: 'WEEKLY', intervalDays: null, isActive: true },
-      { id: 'r3', categoryId: 'c9', label: 'Old plan', amount: 99, frequency: 'MONTHLY', intervalDays: null, isActive: false },
+      { id: 'r1', categoryId: 'c9', label: 'Rent', amount: 1200, baseAmount: 1200, frequency: 'MONTHLY', intervalDays: null, isActive: true },
+      { id: 'r2', categoryId: 'c9', label: 'Gym', amount: 40, baseAmount: 40, frequency: 'WEEKLY', intervalDays: null, isActive: true },
+      { id: 'r3', categoryId: 'c9', label: 'Old plan', amount: 99, baseAmount: 99, frequency: 'MONTHLY', intervalDays: null, isActive: false },
     ]),
     listUpcoming: vi.fn(async () => []),
   },
@@ -105,7 +105,7 @@ const { insightsService } = await import('../src/services/insightsService.js');
 const { transactionRepository } = await import('../src/repositories/transactionRepository.js');
 
 const validAiResponse = {
-  headline: 'You kept $1,000 of the $3,000 that came in.',
+  headline: 'You kept 1,000 DH of the 3,000 DH that came in.',
   detail: 'Food was the largest category.',
   opportunities: [
     { candidateId: 'habit_1', title: 'Lunches out add up', detail: 'Pack lunch twice a week.' },
@@ -136,8 +136,8 @@ describe('insightsService.getInsights', () => {
       candidates: { id: string; monthlySaving: number }[];
       expenses: string[];
     };
-    expect(packet.facts.find((f) => f.id === 'income')?.text).toContain('$3,000');
-    expect(packet.facts.find((f) => f.id === 'budget')?.text).toContain('$2,400');
+    expect(packet.facts.find((f) => f.id === 'income')?.text).toContain('3,000 DH');
+    expect(packet.facts.find((f) => f.id === 'budget')?.text).toContain('2,400 DH');
     expect(packet.facts.find((f) => f.id === 'goals')?.text).toContain('Trip');
     expect(packet.expenses.some((line) => line.includes('Lunch with someone'))).toBe(true);
     expect(vars.analysisPacket).not.toContain('Dana');
@@ -209,7 +209,7 @@ describe('insightsService.getInsights', () => {
 
     const report = await insightsService.getInsights('u_ground', '2026-06', {});
     expect(report.aiStatus).toBe('unavailable');
-    expect(report.verdict.headline).toBe('You kept $1,000 of the $3,000 that came in.');
+    expect(report.verdict.headline).toBe('You kept 1,000 DH of the 3,000 DH that came in.');
     expect(report.opportunities.length).toBeGreaterThan(0);
     expect(report.scorecard.income).toBe(3000);
   });

@@ -75,7 +75,7 @@ void main() {
         hasTapAction: true,
         hasFocusAction: true,
         isFocusable: true,
-        label: 'Home, \$1,100, 50 percent',
+        label: 'Home, 1,100\u00A0DH, 50 percent',
       ),
     );
     handle.dispose();

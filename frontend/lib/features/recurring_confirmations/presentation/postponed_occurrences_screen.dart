@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/money.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -191,7 +192,7 @@ class _PostponedCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isIncome = occurrence.isIncome;
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
+    final money = moneyFormat();
     final color = isIncome ? AppColors.success : AppColors.danger;
     final tint = isIncome ? AppColors.successLight : AppColors.dangerLight;
     final dueLabel = DateFormat('EEE, MMM d').format(occurrence.dueAt);
@@ -243,6 +244,7 @@ class _PostponedCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
+                        '${occurrence.isForeign ? '${formatIn(occurrence.originalAmount, occurrence.currency)} · ' : ''}'
                         'Now $dueLabel · was due $scheduledLabel',
                         style: AppTextStyles.muted.copyWith(fontSize: 12),
                       ),

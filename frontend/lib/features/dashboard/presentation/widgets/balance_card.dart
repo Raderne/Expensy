@@ -30,7 +30,7 @@ class BalanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(locale: 'en_US');
+    final money = moneyFormat();
     final today = now ?? DateTime.now();
     final pace = summary.budget.isSet
         ? BudgetPace.of(summary.budget, today)
@@ -54,22 +54,22 @@ class BalanceCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(28),
       ),
       child: wide
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(flex: 5, child: headline),
-                    const SizedBox(width: 18),
-                    Expanded(flex: 4, child: detail),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    headline,
-                    SizedBox(height: pace != null ? 14 : 16),
-                    detail,
-                  ],
-                ),
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(flex: 5, child: headline),
+                const SizedBox(width: 18),
+                Expanded(flex: 4, child: detail),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                headline,
+                SizedBox(height: pace != null ? 14 : 16),
+                detail,
+              ],
+            ),
     );
   }
 }
@@ -105,10 +105,7 @@ class _BudgetHeadline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final monthName = DateFormat('MMMM').format(month).toUpperCase();
-    final whole = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-      decimalDigits: 0,
-    );
+    final whole = moneyFormat(decimalDigits: 0);
 
     final String sub;
     if (pace.isOver) {
@@ -189,10 +186,7 @@ class _PaceDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final whole = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-      decimalDigits: 0,
-    );
+    final whole = moneyFormat(decimalDigits: 0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -317,7 +311,10 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     final (bg, fg) = switch (tone) {
       _ChipTone.good => (AppColors.accent, AppColors.onAccent),
-      _ChipTone.warn => (AppColors.categories['food']!.color, AppColors.onBlock),
+      _ChipTone.warn => (
+        AppColors.categories['food']!.color,
+        AppColors.onBlock,
+      ),
       _ChipTone.neutral => (
         AppColors.onBlock.withValues(alpha: 0.24),
         Colors.white,

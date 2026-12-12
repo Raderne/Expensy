@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_bottom_sheet.dart';
@@ -203,7 +204,7 @@ class _EstimateContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final money = moneyFormat(decimalDigits: 0);
     final reachable = estimate.reachable && estimate.estimatedMonths != null;
 
     return Column(

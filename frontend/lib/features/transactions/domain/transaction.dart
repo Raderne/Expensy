@@ -18,6 +18,10 @@ class Transaction {
   /// True when this positive row is a contact's repayment, not real income.
   final bool isReimbursement;
 
+  /// What was paid in another currency, when it wasn't dirhams.
+  final double? originalAmount;
+  final String? originalCurrency;
+
   /// `true` for an optimistic row still waiting in the outbox to reach the
   /// server. Defaults to `false` and is never serialized from the API.
   final bool pending;
@@ -31,6 +35,8 @@ class Transaction {
     this.recurringIncomeId,
     this.sharedOwedTotal = 0,
     this.isReimbursement = false,
+    this.originalAmount,
+    this.originalCurrency,
     this.pending = false,
   });
 
@@ -51,5 +57,7 @@ class Transaction {
     recurringIncomeId: json['recurringIncomeId'] as String?,
     sharedOwedTotal: (json['sharedOwedTotal'] as num?)?.toDouble() ?? 0,
     isReimbursement: json['isReimbursement'] as bool? ?? false,
+    originalAmount: (json['originalAmount'] as num?)?.toDouble(),
+    originalCurrency: json['originalCurrency'] as String?,
   );
 }

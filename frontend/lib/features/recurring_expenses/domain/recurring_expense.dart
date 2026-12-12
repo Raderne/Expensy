@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../core/money.dart';
 import '../../recurring_confirmations/domain/postponed_info.dart';
 import '../../shared/domain/recurring_share_draft.dart';
 
@@ -33,7 +34,13 @@ extension RecurrenceFrequencyX on RecurrenceFrequency {
 class RecurringExpense {
   final String id;
   final String label;
+
+  /// The price, in [currency].
   final double amount;
+  final String currency;
+
+  /// The same in dirhams, at about what the user's bank charges now.
+  final double baseAmount;
   final String categoryId;
   final String categoryKey;
   final String categoryLabel;
@@ -53,6 +60,8 @@ class RecurringExpense {
     required this.id,
     required this.label,
     required this.amount,
+    this.currency = kBaseCurrency,
+    double? baseAmount,
     required this.categoryId,
     required this.categoryKey,
     required this.categoryLabel,
@@ -63,13 +72,15 @@ class RecurringExpense {
     required this.isActive,
     this.shares = const [],
     this.postponed,
-  });
+  }) : baseAmount = baseAmount ?? amount;
 
   factory RecurringExpense.fromJson(Map<String, dynamic> json) =>
       RecurringExpense(
         id: json['id'] as String,
         label: json['label'] as String,
         amount: (json['amount'] as num).toDouble(),
+        currency: json['currency'] as String? ?? kBaseCurrency,
+        baseAmount: (json['baseAmount'] as num?)?.toDouble(),
         categoryId: json['categoryId'] as String,
         categoryKey: json['categoryKey'] as String,
         categoryLabel: json['categoryLabel'] as String,

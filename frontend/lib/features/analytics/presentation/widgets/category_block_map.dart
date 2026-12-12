@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/analytics_breakdown.dart';
@@ -107,9 +107,7 @@ class _Block extends StatelessWidget {
   Widget build(BuildContext context) {
     final fg = AppColors.onFill(block.color);
     final pct = '${(block.share * 100).round()}%';
-    final money = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-    ).format(block.amount);
+    final money = moneyFormat().format(block.amount);
 
     return Semantics(
       label: '${block.label}, $money, $pct of spending',

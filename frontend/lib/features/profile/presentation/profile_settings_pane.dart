@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../../core/money.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/layout/pane_scope.dart';
 import '../../../core/theme/app_colors.dart';
@@ -45,7 +45,7 @@ class ProfileSettingsList extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     _listenForUpdateResults(context, ref);
 
-    final money = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final money = moneyFormat(decimalDigits: 0);
     final auth = ref.watch(authControllerProvider);
     final dash = ref.watch(dashboardControllerProvider);
     final incomeAsync = ref.watch(incomeControllerProvider);

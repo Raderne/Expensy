@@ -30,6 +30,12 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- app.dart opens widget links. Flutter's own handling would send
+                 them all to Home. -->
+            <meta-data
+              android:name="flutter_deeplinking_enabled"
+              android:value="false"
+              />
             <!-- Deep links from the home-screen widgets (expensy://add, etc.). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

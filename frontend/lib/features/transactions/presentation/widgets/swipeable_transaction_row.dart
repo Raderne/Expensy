@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/tx_row.dart';
@@ -40,6 +41,12 @@ class SwipeableTransactionRow extends StatelessWidget {
         pending: transaction.pending,
         sharedOwedTotal: transaction.sharedOwedTotal,
         isReimbursement: transaction.isReimbursement,
+        original: transaction.originalAmount == null
+            ? null
+            : formatIn(
+                transaction.originalAmount!,
+                transaction.originalCurrency ?? kBaseCurrency,
+              ),
       ),
     );
 

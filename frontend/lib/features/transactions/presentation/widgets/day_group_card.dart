@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -21,7 +20,7 @@ class DayGroupCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final total = group.transactions.fold<double>(0, (s, t) => s + t.amount);
-    final money = NumberFormat.simpleCurrency(locale: 'en_US');
+    final money = moneyFormat();
     final totalText =
         '${total >= 0 ? '+' : kMinus}${money.format(total.abs())}';
     return Column(

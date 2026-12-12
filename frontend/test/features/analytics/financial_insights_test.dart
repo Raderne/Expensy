@@ -215,7 +215,9 @@ void main() {
       expect(report.nextMove?.amount, 400);
       expect(report.goingWell, contains('10% lower'));
       expect(insightPath(InsightActionTarget.budget), '/profile');
-      expect(formatInsightMoney(15.99, 'USD'), '\$15.99');
+      expect(formatInsightMoney(15.99, 'MAD'), '15.99\u00A0DH');
+      expect(formatInsightMoney(8515.4, 'MAD'), '8,515\u00A0DH');
+      // Reports from before the switch still say what they are in.
       expect(formatInsightMoney(8515.4, 'USD'), '\$8,515');
       final now = DateTime(2026, 6, 15, 18);
       expect(

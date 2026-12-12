@@ -1,9 +1,11 @@
 import { Prisma } from '../lib/prismaTypes.js';
+import { BASE_CURRENCY } from '../lib/currency.js';
 import { AppError } from '../lib/errors.js';
 import { owedForShare } from '../lib/shares.js';
 import { categoryRepository } from '../repositories/categoryRepository.js';
 import { recurringOccurrenceRepository } from '../repositories/recurringOccurrenceRepository.js';
 import { transactionRepository } from '../repositories/transactionRepository.js';
+import { exchangeRateService } from './exchangeRateService.js';
 import { incomeService } from './incomeService.js';
 import { recurringExpenseService } from './recurringExpenseService.js';
 
@@ -13,7 +15,10 @@ export interface PendingOccurrenceDto {
   id: string;
   type: 'income' | 'expense';
   label: string;
+  // Dirhams; an estimate when the bill is in another currency.
   amount: number;
+  originalAmount: number;
+  currency: string;
   scheduledFor: string;
   dueAt: string;
   categoryKey: string;
@@ -40,6 +45,10 @@ type OccurrenceRow = NonNullable<
   Awaited<ReturnType<typeof recurringOccurrenceRepository.findById>>
 >;
 
+// Income is always in dirhams; a bill is in its rule's currency.
+const occurrenceCurrency = (o: OccurrenceRow): string =>
+  o.recurringExpense?.currency ?? BASE_CURRENCY;
+
 const getIncomeCategory = async () => {
   const categories = await categoryRepository.findAll();
   const income = categories.find((c) => c.key === 'income');
@@ -62,17 +71,17 @@ export const recurringOccurrenceService = {
 
     const today = startOfDay(new Date());
     const rows = await recurringOccurrenceRepository.findDue(userId, today);
-    return toPendingDtos(rows);
+    return toPendingDtos(userId, rows);
   },
 
   // Occurrences the user pushed to a later day — shown on the "Postponed"
   // management surface so they can confirm early or reschedule again.
   async listPostponed(userId: string): Promise<PendingOccurrenceDto[]> {
     const rows = await recurringOccurrenceRepository.findPostponed(userId);
-    return toPendingDtos(rows);
+    return toPendingDtos(userId, rows);
   },
 
-  // `amountOverride` lets the user correct the recorded amount at confirm time
+  // `amountOverride` (dirhams) lets the user correct the recorded amount at confirm time
   // (subscriptions/foreign-currency bills drift month to month). It applies to
   // this occurrence only — the rule and future occurrences are untouched. The
   // split (stored as percentages) re-derives from the new amount automatically.
@@ -98,11 +107,23 @@ export const recurringOccurrenceService = {
     }
 
     const isIncome = Boolean(occurrence.recurringIncomeId);
-    // Positive bill amount the transaction + splits are derived from.
+    const currency = occurrenceCurrency(occurrence);
+    const rates = await exchangeRateService.load(userId, [currency]);
+    // Positive bill amount, in dirhams, the transaction + splits are derived from.
     const billAmount =
       amountOverride != null
         ? new Prisma.Decimal(amountOverride)
-        : new Prisma.Decimal(occurrence.amount);
+        : rates.toDirhams(new Prisma.Decimal(occurrence.amount), currency);
+    // Keeping the official rate next to what was paid is what lets the next
+    // estimate include the bank's markup.
+    const original =
+      currency === BASE_CURRENCY
+        ? undefined
+        : {
+            amount: new Prisma.Decimal(occurrence.amount),
+            currency,
+            exchangeRate: rates.get(currency).official,
+          };
     const { categoryId, amount } = await resolveTransactionFields(
       occurrence,
       isIncome,
@@ -151,12 +172,19 @@ export const recurringOccurrenceService = {
       occurredAt,
       recurringIncomeId: occurrence.recurringIncomeId ?? undefined,
       recurringExpenseId: occurrence.recurringExpenseId ?? undefined,
+      original,
       sharedOwedTotal,
       splits: splitInput,
     });
 
     // Persist the confirmed amount so the occurrence row matches its transaction.
-    await recurringOccurrenceRepository.markConfirmed(id, userId, tx.id, billAmount);
+    // A foreign bill keeps its own price; the transaction has the dirhams.
+    await recurringOccurrenceRepository.markConfirmed(
+      id,
+      userId,
+      tx.id,
+      original ? undefined : billAmount,
+    );
 
     return {
       id: tx.id,
@@ -230,8 +258,12 @@ export const recurringOccurrenceService = {
 
 // Shared row → DTO mapping for the due/postponed lists. Income occurrences
 // share the global income category for display.
-const toPendingDtos = async (rows: OccurrenceRow[]): Promise<PendingOccurrenceDto[]> => {
+const toPendingDtos = async (
+  userId: string,
+  rows: OccurrenceRow[],
+): Promise<PendingOccurrenceDto[]> => {
   if (rows.length === 0) return [];
+  const rates = await exchangeRateService.load(userId, rows.map(occurrenceCurrency));
   const needsIncomeCategory = rows.some((r) => r.recurringIncomeId);
   const incomeCategory = needsIncomeCategory ? await getIncomeCategory() : null;
 
@@ -242,7 +274,9 @@ const toPendingDtos = async (rows: OccurrenceRow[]): Promise<PendingOccurrenceDt
       id: row.id,
       type: isIncome ? 'income' : 'expense',
       label: row.label,
-      amount: row.amount.toNumber(),
+      amount: rates.toDirhams(row.amount, occurrenceCurrency(row)).toNumber(),
+      originalAmount: row.amount.toNumber(),
+      currency: occurrenceCurrency(row),
       scheduledFor: row.scheduledFor.toISOString(),
       dueAt: row.dueAt.toISOString(),
       categoryKey: category.key,

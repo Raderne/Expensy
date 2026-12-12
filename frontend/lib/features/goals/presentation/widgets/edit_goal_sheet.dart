@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../profile/presentation/widgets/edit_sheet_shell.dart';
@@ -37,7 +38,8 @@ class _EditGoalSheetState extends ConsumerState<EditGoalSheet> {
   );
 
   late String _icon = widget.existing?.icon ?? kDefaultGoalIcon;
-  late String _colorHex = widget.existing?.color ?? AppColors.categoryPaletteHex.first;
+  late String _colorHex =
+      widget.existing?.color ?? AppColors.categoryPaletteHex.first;
   late DateTime? _targetDate = widget.existing?.targetDate;
 
   final String _idempotencyKey = const Uuid().v4();
@@ -78,15 +80,14 @@ class _EditGoalSheetState extends ConsumerState<EditGoalSheet> {
       _trimmedName.length <= 40 &&
       _parsedTarget != null;
 
-  Color get _color =>
-      Goal(
-        id: '',
-        name: '',
-        icon: _icon,
-        color: _colorHex,
-        targetAmount: 1,
-        savedAmount: 0,
-      ).colorValue;
+  Color get _color => Goal(
+    id: '',
+    name: '',
+    icon: _icon,
+    color: _colorHex,
+    targetAmount: 1,
+    savedAmount: 0,
+  ).colorValue;
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -197,7 +198,10 @@ class _EditGoalSheetState extends ConsumerState<EditGoalSheet> {
                         FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                       ],
                       style: _amountStyle,
-                      decoration: _decoration(hint: '25,000', prefix: '\$'),
+                      decoration: _decoration(
+                        hint: '25,000',
+                        suffix: kCurrencySymbol,
+                      ),
                     ),
                   ],
                 ),
@@ -218,7 +222,10 @@ class _EditGoalSheetState extends ConsumerState<EditGoalSheet> {
                         FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
                       ],
                       style: _amountStyle,
-                      decoration: _decoration(hint: '0', prefix: '\$'),
+                      decoration: _decoration(
+                        hint: '0',
+                        suffix: kCurrencySymbol,
+                      ),
                     ),
                   ],
                 ),
@@ -249,10 +256,10 @@ class _EditGoalSheetState extends ConsumerState<EditGoalSheet> {
     style: AppTextStyles.muted.copyWith(fontSize: 12, color: AppColors.inkMid),
   );
 
-  InputDecoration _decoration({required String hint, String? prefix}) {
+  InputDecoration _decoration({required String hint, String? suffix}) {
     return InputDecoration(
-      prefixText: prefix,
-      prefixStyle: prefix != null
+      suffixText: suffix,
+      suffixStyle: suffix != null
           ? AppTextStyles.body.copyWith(
               color: AppColors.inkMid,
               fontSize: 18,
@@ -344,7 +351,11 @@ class _ColorPicker extends StatelessWidget {
                 ),
               ),
               child: hexes[i] == selectedHex
-                  ? const Icon(Icons.check_rounded, size: 18, color: Colors.white)
+                  ? const Icon(
+                      Icons.check_rounded,
+                      size: 18,
+                      color: Colors.white,
+                    )
                   : null,
             ),
           ),
@@ -421,9 +432,7 @@ class _DateField extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                hasDate
-                    ? DateFormat('MMMM yyyy').format(date!)
-                    : 'No deadline',
+                hasDate ? DateFormat('MMMM yyyy').format(date!) : 'No deadline',
                 style: AppTextStyles.body.copyWith(
                   color: hasDate ? AppColors.ink : AppColors.inkLight,
                 ),

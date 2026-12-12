@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/money.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/glass_card.dart';
@@ -59,9 +60,7 @@ class PostponedItemsCard extends ConsumerWidget {
                 const Spacer(),
                 Text(
                   'Manage →',
-                  style: AppTextStyles.label.copyWith(
-                    color: AppColors.accent,
-                  ),
+                  style: AppTextStyles.label.copyWith(color: AppColors.accent),
                 ),
                 const SizedBox(width: 4),
               ],
@@ -90,7 +89,7 @@ class _PostponedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIncome = item.isIncome;
     final color = isIncome ? AppColors.success : AppColors.danger;
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
+    final money = moneyFormat();
     return Row(
       children: [
         Container(
@@ -110,7 +109,10 @@ class _PostponedRow extends StatelessWidget {
                 style: AppTextStyles.bodyStrong,
               ),
               Text(
-                _relativeDate(item.dueAt),
+                item.isForeign
+                    ? '${_relativeDate(item.dueAt)} · '
+                          '${formatIn(item.originalAmount, item.currency)}'
+                    : _relativeDate(item.dueAt),
                 style: AppTextStyles.muted.copyWith(fontSize: 11.5),
               ),
             ],

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../profile/presentation/widgets/edit_sheet_shell.dart';
@@ -72,12 +73,14 @@ class _AllocateRolloverSheetState extends ConsumerState<AllocateRolloverSheet> {
       _error = null;
     });
     try {
-      await ref.read(rolloversRepositoryProvider).allocate(
-        month: widget.rollover.month,
-        goalId: goalId,
-        amount: amount,
-        idempotencyKey: _idempotencyKey,
-      );
+      await ref
+          .read(rolloversRepositoryProvider)
+          .allocate(
+            month: widget.rollover.month,
+            goalId: goalId,
+            amount: amount,
+            idempotencyKey: _idempotencyKey,
+          );
       ref.invalidate(goalsControllerProvider);
       ref.invalidate(rolloversControllerProvider);
       if (!mounted) return;
@@ -94,8 +97,10 @@ class _AllocateRolloverSheetState extends ConsumerState<AllocateRolloverSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
-    final monthLabel = DateFormat('MMMM yyyy').format(widget.rollover.monthDate);
+    final money = moneyFormat();
+    final monthLabel = DateFormat(
+      'MMMM yyyy',
+    ).format(widget.rollover.monthDate);
     final goals = ref.watch(goalsControllerProvider).value ?? const <Goal>[];
     final selected = _selectedGoalId(goals);
     final canAllocate = selected != null && _parsed != null;
@@ -121,7 +126,9 @@ class _AllocateRolloverSheetState extends ConsumerState<AllocateRolloverSheet> {
               ),
               child: Text(
                 'Create a savings goal first, then you can move this leftover into it.',
-                style: AppTextStyles.mutedSmall.copyWith(color: AppColors.inkMid),
+                style: AppTextStyles.mutedSmall.copyWith(
+                  color: AppColors.inkMid,
+                ),
               ),
             )
           else ...[
@@ -160,7 +167,9 @@ class _AllocateRolloverSheetState extends ConsumerState<AllocateRolloverSheet> {
             const SizedBox(height: 10),
             TextField(
               controller: _ctrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               inputFormatters: [
                 FilteringTextInputFormatter.allow(RegExp(r'[\d.]')),
               ],
@@ -170,8 +179,8 @@ class _AllocateRolloverSheetState extends ConsumerState<AllocateRolloverSheet> {
                 fontWeight: FontWeight.w700,
               ),
               decoration: InputDecoration(
-                prefixText: '\$',
-                prefixStyle: AppTextStyles.body.copyWith(
+                suffixText: kCurrencySymbol,
+                suffixStyle: AppTextStyles.body.copyWith(
                   color: AppColors.inkMid,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,

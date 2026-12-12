@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/analytics_breakdown.dart';
@@ -57,9 +57,7 @@ class _BarRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amount = NumberFormat.simpleCurrency(
-      decimalDigits: 0,
-    ).format(item.amount);
+    final amount = moneyFormat(decimalDigits: 0).format(item.amount);
     final row = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
 import '../../../../core/data/categories_repository.dart';
 import '../../../../core/layout/breakpoints.dart';
@@ -133,7 +132,7 @@ class TransactionsHeaderBar extends ConsumerWidget {
   }
 
   static String _summary(TransactionsState s) {
-    final money = NumberFormat.simpleCurrency(locale: 'en_US');
+    final money = moneyFormat();
     final spent = '$kMinus${money.format(s.expenses.abs())} spent';
     return s.income > 0 ? '$spent · +${money.format(s.income)} in' : spent;
   }

@@ -7,6 +7,7 @@ export interface CreateRecurringExpenseInput {
   categoryId: string;
   label: string;
   amount: Prisma.Decimal;
+  currency: string;
   frequency: RecurrenceFrequency;
   intervalDays: number | null;
   anchorDate: Date;
@@ -16,6 +17,7 @@ export type UpdateRecurringExpenseData = Partial<{
   categoryId: string;
   label: string;
   amount: Prisma.Decimal;
+  currency: string;
   frequency: RecurrenceFrequency;
   intervalDays: number | null;
   anchorDate: Date;

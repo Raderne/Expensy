@@ -32,6 +32,7 @@ type OccRow = {
   amount: Prisma.Decimal;
   label: string;
   recurringExpense?: {
+    currency?: string;
     categoryId: string;
     category: typeof EXPENSE_CATEGORY;
     shares?: { contactId: string; shareType: 'AMOUNT' | 'PERCENT'; shareValue: Prisma.Decimal }[];
@@ -111,8 +112,20 @@ vi.mock('../src/repositories/recurringOccurrenceRepository.js', () => ({
   },
 }));
 
+const findLastInCurrency = vi.fn(async (): Promise<unknown> => null);
+vi.mock('../src/repositories/exchangeRateRepository.js', () => ({
+  exchangeRateRepository: {
+    findLatest: vi.fn(async (currency: string) => ({
+      currency,
+      date: new Date('2026-06-05'),
+      rate: new Prisma.Decimal(10),
+    })),
+  },
+}));
+
 vi.mock('../src/repositories/transactionRepository.js', () => ({
   transactionRepository: {
+    findLastInCurrency,
     create: vi.fn(async (input: Record<string, unknown>) => {
       txCounter += 1;
       createdTx.push(input);
@@ -156,6 +169,61 @@ beforeEach(() => {
   resetCalls.length = 0;
   txCounter = 0;
   vi.useRealTimers();
+});
+
+describe('bills in another currency', () => {
+  const claude = () =>
+    addOccurrence({
+      id: 'occ_claude',
+      recurringExpenseId: 'rule_claude',
+      amount: new Prisma.Decimal(24),
+      label: 'Claude',
+      recurringExpense: {
+        currency: 'USD',
+        categoryId: EXPENSE_CATEGORY.id,
+        category: EXPENSE_CATEGORY,
+        shares: [],
+      },
+    });
+  // Last month: $24 at an official 9.50, and the bank took 2% more.
+  const lastPayment = (paid: number) =>
+    findLastInCurrency.mockResolvedValueOnce({
+      amount: new Prisma.Decimal(-paid),
+      originalAmount: new Prisma.Decimal(24),
+      exchangeRate: new Prisma.Decimal(9.5),
+    });
+
+  it('shows the dirham estimate next to the price', async () => {
+    claude();
+    const [due] = await recurringOccurrenceService.listDue('u1');
+    expect(due).toMatchObject({ amount: 240, originalAmount: 24, currency: 'USD' });
+  });
+
+  it("expects the markup the user's bank charged last time", async () => {
+    claude();
+    lastPayment(24 * 9.5 * 1.02);
+    const [due] = await recurringOccurrenceService.listDue('u1');
+    expect(due!.amount).toBeCloseTo(24 * 10 * 1.02, 2);
+  });
+
+  it('ignores a last payment that was nowhere near the rate', async () => {
+    claude();
+    lastPayment(24);
+    const [due] = await recurringOccurrenceService.listDue('u1');
+    expect(due!.amount).toBe(240);
+  });
+
+  it('records the dirhams paid with the price and the official rate', async () => {
+    const occurrence = claude();
+    await recurringOccurrenceService.confirm('u1', 'occ_claude', 246.5);
+    const [tx] = createdTx as { amount: Prisma.Decimal; original: Record<string, unknown> }[];
+    expect(tx!.amount.toNumber()).toBe(-246.5);
+    expect(Number(tx!.original.amount)).toBe(24);
+    expect(Number(tx!.original.exchangeRate)).toBe(10);
+    expect(tx!.original.currency).toBe('USD');
+    // The bill itself stays $24.
+    expect(occurrence.amount.toNumber()).toBe(24);
+  });
 });
 
 describe('recurringOccurrenceService.confirm', () => {

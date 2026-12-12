@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/money.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../domain/pending_occurrence.dart';
@@ -119,7 +120,6 @@ class _ConfirmationCardState extends State<_ConfirmationCard> {
     final isIncome = _occ.isIncome;
     final color = isIncome ? AppColors.success : AppColors.danger;
     final tint = isIncome ? AppColors.successLight : AppColors.dangerLight;
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
     final sign = isIncome ? '+' : '-';
     final title = isIncome ? 'Income received?' : 'Expense paid?';
     final subtitle = isIncome
@@ -172,13 +172,17 @@ class _ConfirmationCardState extends State<_ConfirmationCard> {
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 14),
-                _AmountField(
-                  controller: _amountCtrl,
-                  sign: sign,
-                  currencySymbol: money.currencySymbol,
-                  color: color,
-                ),
+                _AmountField(controller: _amountCtrl, sign: sign, color: color),
                 const SizedBox(height: 2),
+                if (_occ.isForeign) ...[
+                  Text(
+                    'Estimated for ${formatIn(_occ.originalAmount, _occ.currency)}. '
+                    'Change it to what your bank took.',
+                    style: AppTextStyles.body.copyWith(color: AppColors.ink),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                ],
                 Text(
                   '${_occ.label} · due ${DateFormat('MMM d').format(_occ.scheduledFor)}',
                   style: AppTextStyles.muted.copyWith(fontSize: 12.5),
@@ -244,18 +248,16 @@ class _ConfirmationCardState extends State<_ConfirmationCard> {
 }
 
 /// Inline-editable amount shown at the heart of the confirm modal. Pre-filled
-/// with the snapshot amount; the user can correct it (e.g. a drifting
-/// foreign-currency subscription) before confirming.
+/// with the expected dirhams; the user can correct it (e.g. to what the bank
+/// took for a bill in dollars) before confirming.
 class _AmountField extends StatelessWidget {
   final TextEditingController controller;
   final String sign;
-  final String currencySymbol;
   final Color color;
 
   const _AmountField({
     required this.controller,
     required this.sign,
-    required this.currencySymbol,
     required this.color,
   });
 
@@ -266,7 +268,7 @@ class _AmountField extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Text('$sign$currencySymbol', style: style),
+        Text(sign, style: style),
         IntrinsicWidth(
           child: TextField(
             controller: controller,
@@ -284,7 +286,8 @@ class _AmountField extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(width: 4),
+        Text(' $kCurrencySymbol', style: style),
+        const SizedBox(width: 6),
         Icon(Icons.edit_rounded, size: 15, color: color.withValues(alpha: 0.6)),
       ],
     );

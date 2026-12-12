@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/layout/breakpoints.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -25,7 +25,7 @@ class AccountOverviewPane extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final money = NumberFormat.simpleCurrency(decimalDigits: 0);
+    final money = moneyFormat(decimalDigits: 0);
     final dash = ref.watch(dashboardControllerProvider).value;
     final goals = ref.watch(goalsControllerProvider).value ?? const <Goal>[];
     final income = ref.watch(incomeControllerProvider).value;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/models/category.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -136,11 +137,6 @@ class _AmountDisplayState extends State<AmountDisplay> {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: [
-                  Text(
-                    '\$',
-                    style: AppTextStyles.moneyDisplay(size: 32, color: fg),
-                  ),
-                  const SizedBox(width: 2),
                   Flexible(
                     child: IntrinsicWidth(
                       child: TextField(
@@ -167,6 +163,11 @@ class _AmountDisplayState extends State<AmountDisplay> {
                         ),
                       ),
                     ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    kCurrencySymbol,
+                    style: AppTextStyles.moneyDisplay(size: 26, color: fg),
                   ),
                 ],
               ),

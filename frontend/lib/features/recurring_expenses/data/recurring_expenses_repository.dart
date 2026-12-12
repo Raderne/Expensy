@@ -22,6 +22,7 @@ class RecurringExpensesRepository {
   Future<RecurringExpense> create({
     required String label,
     required double amount,
+    required String currency,
     String? categoryId,
     required RecurrenceFrequency frequency,
     int? intervalDays,
@@ -32,6 +33,7 @@ class RecurringExpensesRepository {
     final body = <String, dynamic>{
       'label': label,
       'amount': amount,
+      'currency': currency,
       'frequency': frequency.wireValue,
       'anchorDate': _isoDate(anchorDate),
     };
@@ -60,6 +62,7 @@ class RecurringExpensesRepository {
     required String id,
     String? label,
     double? amount,
+    String? currency,
     String? categoryId,
     RecurrenceFrequency? frequency,
     int? intervalDays,
@@ -71,6 +74,7 @@ class RecurringExpensesRepository {
     final body = <String, dynamic>{};
     if (label != null) body['label'] = label;
     if (amount != null) body['amount'] = amount;
+    if (currency != null) body['currency'] = currency;
     if (categoryId != null) body['categoryId'] = categoryId;
     if (frequency != null) body['frequency'] = frequency.wireValue;
     if (clearIntervalDays) {
@@ -93,6 +97,17 @@ class RecurringExpensesRepository {
     return RecurringExpense.fromJson(
       res.data!['recurring'] as Map<String, dynamic>,
     );
+  }
+
+  /// Dirhams one unit of each foreign currency is likely to cost, by code.
+  Future<Map<String, double>> exchangeRates() async {
+    final res = await _dio.get<Map<String, dynamic>>('/me/exchange-rates');
+    _ensureOk(res);
+    return {
+      for (final r
+          in (res.data!['rates'] as List<dynamic>).cast<Map<String, dynamic>>())
+        r['currency'] as String: (r['rate'] as num).toDouble(),
+    };
   }
 
   Future<void> remove(String id) async {
@@ -150,3 +165,7 @@ final recurringExpensesRepositoryProvider =
     Provider<RecurringExpensesRepository>(
       (ref) => RecurringExpensesRepository(ref.watch(dioProvider)),
     );
+
+final exchangeRatesProvider = FutureProvider.autoDispose<Map<String, double>>(
+  (ref) => ref.watch(recurringExpensesRepositoryProvider).exchangeRates(),
+);

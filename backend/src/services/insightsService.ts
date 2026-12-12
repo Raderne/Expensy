@@ -179,7 +179,7 @@ export const insightsService = {
           id: row.id,
           label: row.label,
           categoryId: row.categoryId,
-          monthlyAmount: toMonthly(row.amount, row.frequency, row.intervalDays),
+          monthlyAmount: toMonthly(row.baseAmount, row.frequency, row.intervalDays),
         })),
       recurringIncome: recurringIncome
         .filter((row) => row.isActive)

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/money.dart';
+
 enum InsightAiStatus { generated, unavailable }
 
 /// How the month went, decided by the server from the figures.
@@ -431,15 +433,19 @@ String insightsFreshnessLabel(DateTime generatedAt, DateTime now) {
   return 'Generated ${DateFormat('MMM d').format(generatedAt)}';
 }
 
-/// Whole dollars from $100 up, cents below: "$8,515", "$15.99".
+/// Whole amounts from 100 up, cents below: "8,515 DH", "15.99 DH".
 String formatInsightMoney(double amount, String currencyCode) {
   final abs = amount.abs();
   final whole = abs >= 100 || abs == abs.roundToDouble();
-  return NumberFormat.simpleCurrency(
-    locale: 'en_US',
-    name: currencyCode,
-    decimalDigits: whole ? 0 : 2,
-  ).format(amount);
+  final digits = whole ? 0 : 2;
+  final format = currencyCode == kBaseCurrency
+      ? moneyFormat(decimalDigits: digits)
+      : NumberFormat.simpleCurrency(
+          locale: 'en_US',
+          name: currencyCode,
+          decimalDigits: digits,
+        );
+  return format.format(amount);
 }
 
 final insightMonthPattern = RegExp(r'^\d{4}-(0[1-9]|1[0-2])$');

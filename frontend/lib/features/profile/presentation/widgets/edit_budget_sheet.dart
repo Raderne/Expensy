@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../dashboard/application/dashboard_controller.dart';
@@ -89,8 +90,8 @@ class _EditBudgetSheetState extends ConsumerState<EditBudgetSheet> {
           fontWeight: FontWeight.w700,
         ),
         decoration: InputDecoration(
-          prefixText: '\$',
-          prefixStyle: AppTextStyles.body.copyWith(
+          suffixText: kCurrencySymbol,
+          suffixStyle: AppTextStyles.body.copyWith(
             color: AppColors.inkMid,
             fontSize: 18,
             fontWeight: FontWeight.w700,

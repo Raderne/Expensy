@@ -1,4 +1,5 @@
 import { Prisma } from '../lib/prismaTypes.js';
+import { BASE_CURRENCY } from '../lib/currency.js';
 import { AppError } from '../lib/errors.js';
 import { totalOwedForShares, type ShareLike } from '../lib/shares.js';
 import { categoryRepository } from '../repositories/categoryRepository.js';
@@ -8,6 +9,7 @@ import {
   type ShareInput,
 } from '../repositories/recurringExpenseRepository.js';
 import { recurringOccurrenceRepository } from '../repositories/recurringOccurrenceRepository.js';
+import { exchangeRateService, type Rates } from './exchangeRateService.js';
 import type { PostponedOccurrenceDto } from './incomeService.js';
 import {
   occurrencesBetween,
@@ -37,7 +39,11 @@ export interface RecurringShareDto {
 export interface RecurringExpenseDto {
   id: string;
   label: string;
+  // The price, in `currency`.
   amount: number;
+  currency: string;
+  // The same in dirhams, at the rate the user's bank is likely to use now.
+  baseAmount: number;
   categoryId: string;
   categoryKey: string;
   categoryLabel: string;
@@ -53,7 +59,10 @@ export interface RecurringExpenseDto {
 export interface UpcomingBillDto {
   ruleId: string;
   label: string;
+  // Dirhams; an estimate when the bill is in another currency.
   amount: number;
+  originalAmount: number;
+  currency: string;
   occurredAt: string;
   categoryId: string;
   categoryKey: string;
@@ -64,11 +73,14 @@ type RuleWithCategory = Awaited<ReturnType<typeof recurringExpenseRepository.fin
 
 const toDto = (
   row: RuleWithCategory,
+  rates: Rates,
   postponed: PostponedOccurrenceDto | null = null,
 ): RecurringExpenseDto => ({
   id: row.id,
   label: row.label,
   amount: row.amount.toNumber(),
+  currency: row.currency,
+  baseAmount: rates.toDirhams(row.amount, row.currency).toNumber(),
   categoryId: row.categoryId,
   categoryKey: row.category.key,
   categoryLabel: row.category.label,
@@ -170,11 +182,20 @@ const resolveCategoryId = async (categoryId: string | undefined, userId: string)
   return fallback.id;
 };
 
+const loadRates = (userId: string, rules: { currency: string }[]): Promise<Rates> =>
+  exchangeRateService.load(
+    userId,
+    rules.map((r) => r.currency),
+  );
+
 export const recurringExpenseService = {
   async list(userId: string): Promise<RecurringExpenseDto[]> {
     const rows = await recurringExpenseRepository.findByUser(userId);
-    const postponedByRule = await loadPostponedExpense(userId);
-    return rows.map((row) => toDto(row, postponedByRule.get(row.id) ?? null));
+    const [postponedByRule, rates] = await Promise.all([
+      loadPostponedExpense(userId),
+      loadRates(userId, rows),
+    ]);
+    return rows.map((row) => toDto(row, rates, postponedByRule.get(row.id) ?? null));
   },
 
   async create(
@@ -182,6 +203,7 @@ export const recurringExpenseService = {
     input: {
       label: string;
       amount: number;
+      currency?: string;
       categoryId?: string;
       frequency: RecurrenceFrequency;
       intervalDays?: number;
@@ -198,6 +220,7 @@ export const recurringExpenseService = {
       categoryId,
       label: input.label,
       amount,
+      currency: input.currency ?? BASE_CURRENCY,
       frequency: input.frequency,
       intervalDays: input.frequency === 'CUSTOM' ? (input.intervalDays ?? null) : null,
       anchorDate: startOfDay(new Date(input.anchorDate)),
@@ -207,7 +230,7 @@ export const recurringExpenseService = {
     }
     await recurringExpenseService.ensureMaterialized(userId);
     const reloaded = await recurringExpenseRepository.findById(created.id, userId);
-    return toDto(reloaded!);
+    return toDto(reloaded!, await loadRates(userId, [reloaded!]));
   },
 
   async update(
@@ -216,6 +239,7 @@ export const recurringExpenseService = {
     input: {
       label?: string;
       amount?: number;
+      currency?: string;
       categoryId?: string;
       frequency?: RecurrenceFrequency;
       intervalDays?: number | null;
@@ -236,6 +260,7 @@ export const recurringExpenseService = {
     const data: Parameters<typeof recurringExpenseRepository.update>[2] = {};
     if (input.label !== undefined) data.label = input.label;
     if (input.amount !== undefined) data.amount = new Prisma.Decimal(input.amount);
+    if (input.currency !== undefined) data.currency = input.currency;
     if (input.categoryId !== undefined) {
       data.categoryId = await resolveCategoryId(input.categoryId, userId);
     }
@@ -274,7 +299,7 @@ export const recurringExpenseService = {
     await recurringExpenseService.ensureMaterialized(userId);
 
     const updated = await recurringExpenseRepository.findById(id, userId);
-    return toDto(updated!);
+    return toDto(updated!, await loadRates(userId, [updated!]));
   },
 
   async delete(userId: string, id: string): Promise<void> {
@@ -342,11 +367,18 @@ export const recurringExpenseService = {
       recurringOccurrenceRepository.findUnpaidExpenses(userId, from, to),
       recurringExpenseRepository.findActiveByUser(userId),
     ]);
+    const rates = await loadRates(userId, [
+      ...waiting.map((o) => o.recurringExpense!),
+      ...rules,
+    ]);
     const ownShare = (amount: Prisma.Decimal, shares: ShareLike[]): Prisma.Decimal =>
       Prisma.Decimal.max(0, amount.minus(totalOwedForShares(shares, amount)));
 
     let total = new Prisma.Decimal(0);
-    for (const o of waiting) total = total.plus(ownShare(o.amount, o.recurringExpense!.shares));
+    for (const o of waiting) {
+      const rule = o.recurringExpense!;
+      total = total.plus(ownShare(rates.toDirhams(o.amount, rule.currency), rule.shares));
+    }
 
     // Prompts exist up to today, so only look at the days after it.
     const tomorrow = addDays(startOfDay(new Date()), 1);
@@ -360,7 +392,8 @@ export const recurringExpenseService = {
         tomorrow,
         to,
       ).filter((d) => d >= from && d < to);
-      total = total.plus(ownShare(rule.amount, rule.shares).times(charges.length));
+      const amount = rates.toDirhams(rule.amount, rule.currency);
+      total = total.plus(ownShare(amount, rule.shares).times(charges.length));
     }
     return total.toNumber();
   },
@@ -369,6 +402,7 @@ export const recurringExpenseService = {
     const rules = await recurringExpenseRepository.findActiveByUser(userId);
     if (rules.length === 0) return [];
 
+    const rates = await loadRates(userId, rules);
     const today = startOfDay(new Date());
     const tomorrow = addDays(today, 1);
 
@@ -387,7 +421,9 @@ export const recurringExpenseService = {
         out.push({
           ruleId: rule.id,
           label: rule.label,
-          amount: rule.amount.toNumber(),
+          amount: rates.toDirhams(rule.amount, rule.currency).toNumber(),
+          originalAmount: rule.amount.toNumber(),
+          currency: rule.currency,
           occurredAt: dueDate.toISOString(),
           categoryId: rule.categoryId,
           categoryKey: rule.category.key,

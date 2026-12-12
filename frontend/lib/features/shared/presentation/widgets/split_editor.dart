@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../contacts/data/contacts_repository.dart';
@@ -39,7 +39,8 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
 
   void _emit() {
     widget.onChanged([
-      for (final e in _owed.entries) ExpenseSplitDraft(contactId: e.key, owedAmount: e.value),
+      for (final e in _owed.entries)
+        ExpenseSplitDraft(contactId: e.key, owedAmount: e.value),
     ]);
   }
 
@@ -82,7 +83,7 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
     final contactsAsync = ref.watch(contactsViewProvider);
     final contacts = contactsAsync.value ?? const <Contact>[];
     final byId = {for (final c in contacts) c.id: c};
-    final money = NumberFormat.simpleCurrency(decimalDigits: 2);
+    final money = moneyFormat();
 
     final owedSum = _owed.values.fold(0.0, (a, b) => a + b);
     final yourShare = widget.amount - owedSum;
@@ -100,7 +101,11 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
         children: [
           Row(
             children: [
-              const Icon(Icons.call_split_rounded, size: 18, color: AppColors.primary),
+              const Icon(
+                Icons.call_split_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
               const SizedBox(width: 8),
               Text('Split this expense', style: AppTextStyles.titleS),
               const Spacer(),
@@ -109,7 +114,9 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
                   onTap: _splitEqually,
                   child: Text(
                     'Split equally',
-                    style: AppTextStyles.labelStrong.copyWith(color: AppColors.primary),
+                    style: AppTextStyles.labelStrong.copyWith(
+                      color: AppColors.primary,
+                    ),
                   ),
                 ),
             ],
@@ -150,13 +157,17 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: overSplit ? AppColors.dangerLight : AppColors.primaryLight,
+                color: overSplit
+                    ? AppColors.dangerLight
+                    : AppColors.primaryLight,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 children: [
                   Icon(
-                    overSplit ? Icons.warning_amber_rounded : Icons.person_rounded,
+                    overSplit
+                        ? Icons.warning_amber_rounded
+                        : Icons.person_rounded,
                     size: 18,
                     color: overSplit ? AppColors.danger : AppColors.primary,
                   ),
@@ -167,14 +178,18 @@ class _SplitEditorState extends ConsumerState<SplitEditor> {
                           ? 'Others can\'t owe the whole bill — keep a share for yourself.'
                           : 'Your share',
                       style: AppTextStyles.label.copyWith(
-                        color: overSplit ? AppColors.danger : AppColors.primaryInk,
+                        color: overSplit
+                            ? AppColors.danger
+                            : AppColors.primaryInk,
                       ),
                     ),
                   ),
                   if (!overSplit)
                     Text(
                       money.format(yourShare),
-                      style: AppTextStyles.labelStrong.copyWith(color: AppColors.primaryInk),
+                      style: AppTextStyles.labelStrong.copyWith(
+                        color: AppColors.primaryInk,
+                      ),
                     ),
                 ],
               ),
@@ -191,7 +206,11 @@ class _ContactChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
-  const _ContactChip({required this.contact, required this.selected, required this.onTap});
+  const _ContactChip({
+    required this.contact,
+    required this.selected,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -234,7 +253,11 @@ class _OwedRow extends StatefulWidget {
   final double amount;
   final ValueChanged<double> onChanged;
 
-  const _OwedRow({required this.contact, required this.amount, required this.onChanged});
+  const _OwedRow({
+    required this.contact,
+    required this.amount,
+    required this.onChanged,
+  });
 
   @override
   State<_OwedRow> createState() => _OwedRowState();
@@ -262,7 +285,8 @@ class _OwedRowState extends State<_OwedRow> {
 
   bool _focused = false;
 
-  static String _fmt(double v) => v == 0 ? '' : (v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2));
+  static String _fmt(double v) =>
+      v == 0 ? '' : (v % 1 == 0 ? v.toStringAsFixed(0) : v.toStringAsFixed(2));
 
   @override
   void dispose() {
@@ -278,7 +302,9 @@ class _OwedRowState extends State<_OwedRow> {
         children: [
           ContactAvatar(contact: widget.contact, size: 32),
           const SizedBox(width: 10),
-          Expanded(child: Text(widget.contact.name, style: AppTextStyles.bodyStrong)),
+          Expanded(
+            child: Text(widget.contact.name, style: AppTextStyles.bodyStrong),
+          ),
           SizedBox(
             width: 96,
             child: Focus(
@@ -286,13 +312,18 @@ class _OwedRowState extends State<_OwedRow> {
               child: TextField(
                 controller: _ctrl,
                 textAlign: TextAlign.right,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 style: AppTextStyles.bodyStrong,
                 decoration: InputDecoration(
                   isDense: true,
                   prefixText: 'owes ',
                   prefixStyle: AppTextStyles.mutedSmall,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
                   filled: true,
                   fillColor: AppColors.background,
                   border: OutlineInputBorder(
@@ -300,7 +331,9 @@ class _OwedRowState extends State<_OwedRow> {
                     borderSide: BorderSide.none,
                   ),
                 ),
-                onChanged: (v) => widget.onChanged(double.tryParse(v.replaceAll(',', '.')) ?? 0),
+                onChanged: (v) => widget.onChanged(
+                  double.tryParse(v.replaceAll(',', '.')) ?? 0,
+                ),
               ),
             ),
           ),

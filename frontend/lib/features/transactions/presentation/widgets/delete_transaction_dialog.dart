@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../domain/transaction.dart';
@@ -10,7 +10,7 @@ Future<bool> showDeleteTransactionDialog(
   BuildContext context, {
   required Transaction transaction,
 }) async {
-  final money = NumberFormat.simpleCurrency(locale: 'en_US');
+  final money = moneyFormat();
   final isIncome = transaction.amount >= 0;
   final sign = isIncome ? '+' : '-';
   final amountLabel = '$sign${money.format(transaction.amount.abs())}';

@@ -61,7 +61,8 @@ The analysis packet below has:
 - Never repeat a name, place or detail from a note that seems private; describe
   the pattern instead ("dinners out", "rides home").
 - Second person ("you"), calm, specific, no filler, no moralising, no emojis,
-  no exclamation marks. Use the $ amounts as written in the packet.
+  no exclamation marks. Amounts are in Moroccan
+  dirhams; copy them as written in the packet ("1,200 DH").
 
 # Analysis packet
 

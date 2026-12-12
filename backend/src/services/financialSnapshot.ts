@@ -4,7 +4,7 @@ import { monthLabel } from '../lib/month.js';
 /** Bump when the report shape or grounding rules change so old caches miss. */
 export const INSIGHTS_REPORT_VERSION = 3;
 export const INSIGHTS_HISTORY_MONTHS = 6;
-export const INSIGHTS_CURRENCY_CODE = 'USD';
+export const INSIGHTS_CURRENCY_CODE = 'MAD';
 
 const TOP_CATEGORIES = 5;
 const TOP_BILLS = 4;
@@ -279,15 +279,15 @@ export interface InsightsReport {
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 
-/** `$1,234` for whole-ish or large amounts, `$12.50` otherwise. */
-export const usd = (n: number): string => {
+/** `1,234 DH` for whole-ish or large amounts, `12.50 DH` otherwise. */
+export const dirhams = (n: number): string => {
   const abs = Math.abs(round2(n));
   const whole = abs >= 100 || Number.isInteger(abs);
   const text = abs.toLocaleString('en-US', {
     minimumFractionDigits: whole ? 0 : 2,
     maximumFractionDigits: whole ? 0 : 2,
   });
-  return `${n < 0 ? '-' : ''}$${text}`;
+  return `${n < 0 ? '-' : ''}${text} DH`;
 };
 
 /** Strip template braces so a user-chosen label cannot rewrite the prompt. */
@@ -502,7 +502,7 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
       transactionIds: h.rows.map((r) => r.id),
       monthlySaving: Math.round(h.total / 2),
       title: `"${note}" adds up`,
-      reason: `Notes say "${note}" ${h.rows.length} times in ${label}, ${usd(h.total)} in total. Halving it keeps about ${usd(Math.round(h.total / 2))} a month.`,
+      reason: `Notes say "${note}" ${h.rows.length} times in ${label}, ${dirhams(h.total)} in total. Halving it keeps about ${dirhams(Math.round(h.total / 2))} a month.`,
       chips: [
         { label: `${h.rows.length} times`, amount: null },
         { label: 'Total', amount: h.total },
@@ -533,7 +533,7 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
           .map((e) => e.id),
         monthlySaving: extra,
         title: `${c.label} is above usual`,
-        reason: `${c.label} is ${usd(c.amount)} in ${label}, ${c.changePct}% over its ${usd(c.baselineAmount!)} average. Getting back to usual keeps about ${usd(extra)}.`,
+        reason: `${c.label} is ${dirhams(c.amount)} in ${label}, ${c.changePct}% over its ${dirhams(c.baselineAmount!)} average. Getting back to usual keeps about ${dirhams(extra)}.`,
         chips: [
           { label: 'This month', amount: c.amount },
           { label: 'Usual', amount: c.baselineAmount },
@@ -554,7 +554,7 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
       transactionIds: [],
       monthlySaving: monthly,
       title: `Review ${billLabel}`,
-      reason: `${billLabel} renews at ${usd(monthly)} a month${
+      reason: `${billLabel} renews at ${dirhams(monthly)} a month${
         sharePct != null ? `, ${sharePct}% of ${label} spending` : ''
       }. Cancelling or downgrading it saves up to that.`,
       chips: [{ label: billLabel, amount: monthly }],
@@ -574,7 +574,7 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
     expenseRefs.push({ ref, id: e.id, amount: round2(e.amount), recurring: e.recurring });
     const note = e.note ? scrubNote(e.note, names) : '';
     expenseLines.push(
-      `${ref} | ${shortDate(e.occurredAt)} | ${safeLabel(e.categoryLabel)} | ${usd(e.amount)}${
+      `${ref} | ${shortDate(e.occurredAt)} | ${safeLabel(e.categoryLabel)} | ${dirhams(e.amount)}${
         e.recurring ? ' | recurring bill' : ''
       }${note ? ` | ${note}` : ''}`,
     );
@@ -630,14 +630,14 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
         remaining,
         basis,
         reason:
-          `${goal.name} has ${usd(goal.savedAmount)} of ${usd(goal.targetAmount)}, ${usd(remaining)} to go${
+          `${goal.name} has ${dirhams(goal.savedAmount)} of ${dirhams(goal.targetAmount)}, ${dirhams(remaining)} to go${
             due ? `, target ${due}` : ''
           }. ` +
           (basis === 'monthly_need'
-            ? `Staying on track takes about ${usd(need!)} a month; ${label} has ${usd(available)} left to put aside.`
-            : `${label} left ${usd(available)} unspent after ${
-                allocated > 0 ? `the ${usd(allocated)} already moved to goals` : 'spending'
-              }. Moving ${usd(amount)} ${finishes ? 'completes the goal' : 'brings it closer'}.`),
+            ? `Staying on track takes about ${dirhams(need!)} a month; ${label} has ${dirhams(available)} left to put aside.`
+            : `${label} left ${dirhams(available)} unspent after ${
+                allocated > 0 ? `the ${dirhams(allocated)} already moved to goals` : 'spending'
+              }. Moving ${dirhams(amount)} ${finishes ? 'completes the goal' : 'brings it closer'}.`),
       };
     }
   }
@@ -681,9 +681,9 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
 
   // ── Facts the model may cite in "going well" and quote in prose ───────
   const facts: InsightFact[] = [
-    { id: 'income', text: `Income in ${label} is ${usd(income)}.` },
-    { id: 'expenses', text: `Spending in ${label} is ${usd(expenses)}.` },
-    { id: 'net', text: `${label} kept ${usd(net)} (income minus spending).` },
+    { id: 'income', text: `Income in ${label} is ${dirhams(income)}.` },
+    { id: 'expenses', text: `Spending in ${label} is ${dirhams(expenses)}.` },
+    { id: 'net', text: `${label} kept ${dirhams(net)} (income minus spending).` },
   ];
   if (scorecard.savingsRatePct != null) {
     facts.push({
@@ -694,9 +694,9 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
   if (budgetAmount != null && scorecard.budgetPct != null) {
     facts.push({
       id: 'budget',
-      text: `The ${label} budget is ${usd(budgetAmount)}; spending is ${scorecard.budgetPct}% of it${
+      text: `The ${label} budget is ${dirhams(budgetAmount)}; spending is ${scorecard.budgetPct}% of it${
         progress < 1 ? ` with ${Math.round(progress * 100)}% of the month gone` : ''
-      }${allocated > 0 ? `, and ${usd(allocated)} of it was already moved to goals` : ''}.`,
+      }${allocated > 0 ? `, and ${dirhams(allocated)} of it was already moved to goals` : ''}.`,
     });
   }
   if (previous && scorecard.expenseChangePct != null) {
@@ -722,7 +722,7 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
       text: `Largest categories: ${topCategories
         .map(
           (c) =>
-            `${c.label} ${usd(c.amount)} (${c.sharePct}%${
+            `${c.label} ${dirhams(c.amount)} (${c.sharePct}%${
               c.changePct != null ? `, ${c.changePct >= 0 ? '+' : ''}${c.changePct}% vs usual` : ''
             })`,
         )
@@ -732,8 +732,8 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
   if (bills.length > 0) {
     facts.push({
       id: 'recurring',
-      text: `Recurring bills total ${usd(recurringExpenseMonthly)} a month${
-        recurringIncomeMonthly > 0 ? ` against ${usd(recurringIncomeMonthly)} of recurring income` : ''
+      text: `Recurring bills total ${dirhams(recurringExpenseMonthly)} a month${
+        recurringIncomeMonthly > 0 ? ` against ${dirhams(recurringIncomeMonthly)} of recurring income` : ''
       }.`,
     });
   }
@@ -743,7 +743,7 @@ export const buildFinancialSnapshot = (input: SnapshotBuildInput): FinancialSnap
       text: `Goals: ${goalOutlook
         .map(
           (g) =>
-            `${g.name} ${usd(g.savedAmount)} of ${usd(g.targetAmount)} (${g.progressPct}%${
+            `${g.name} ${dirhams(g.savedAmount)} of ${dirhams(g.targetAmount)} (${g.progressPct}%${
               g.targetDate ? `, by ${shortDate(g.targetDate)}` : ''
             })`,
         )
@@ -847,20 +847,20 @@ const resolveCandidate = (o: OpportunityCandidate, title?: string, detail?: stri
 const fallbackHeadline = (snapshot: FinancialSnapshot): string => {
   const { income, expenses, net } = snapshot.scorecard;
   const label = snapshot.monthLabel.split(' ')[0];
-  if (income > 0 && net >= 0) return `You kept ${usd(net)} of the ${usd(income)} that came in.`;
-  if (income > 0) return `You spent ${usd(-net)} more than came in.`;
-  return `You spent ${usd(expenses)} in ${label}.`;
+  if (income > 0 && net >= 0) return `You kept ${dirhams(net)} of the ${dirhams(income)} that came in.`;
+  if (income > 0) return `You spent ${dirhams(-net)} more than came in.`;
+  return `You spent ${dirhams(expenses)} in ${label}.`;
 };
 
 const fallbackDetail = (snapshot: FinancialSnapshot): string => {
   const { budgetPct, budgetAmount } = snapshot.scorecard;
   const parts: string[] = [];
   if (budgetPct != null && budgetAmount != null) {
-    parts.push(`Spending is ${budgetPct}% of your ${usd(budgetAmount)} budget.`);
+    parts.push(`Spending is ${budgetPct}% of your ${dirhams(budgetAmount)} budget.`);
   }
   const top = snapshot.categoryChanges[0];
-  if (top) parts.push(`${top.label} is your biggest category at ${usd(top.amount)}.`);
-  return parts.join(' ') || `Spending is ${usd(snapshot.scorecard.expenses)} so far.`;
+  if (top) parts.push(`${top.label} is your biggest category at ${dirhams(top.amount)}.`);
+  return parts.join(' ') || `Spending is ${dirhams(snapshot.scorecard.expenses)} so far.`;
 };
 
 const fallbackGoingWell = (snapshot: FinancialSnapshot): { factId: string; text: string } | null => {

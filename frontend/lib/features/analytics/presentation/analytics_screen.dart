@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/money.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -214,7 +215,10 @@ class AnalyticsEmptyBody extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  Text('\$0', style: AppTextStyles.titleM),
+                  Text(
+                    formatMoney(0, decimalDigits: 0),
+                    style: AppTextStyles.titleM,
+                  ),
                 ],
               ),
             ),

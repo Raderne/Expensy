@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../../core/money.dart';
 import '../../../../core/data/categories_repository.dart';
 import '../../../../core/models/category.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -50,6 +51,7 @@ class _EditRecurringExpenseSheetState
     text: widget.existing?.intervalDays?.toString() ?? '',
   );
 
+  late String _currency = widget.existing?.currency ?? kBaseCurrency;
   String? _categoryId;
   late RecurrenceFrequency _frequency =
       widget.existing?.frequency ?? RecurrenceFrequency.monthly;
@@ -118,6 +120,7 @@ class _EditRecurringExpenseSheetState
     if (existing == null) return true;
     // Edit: at least one field must differ.
     return _parsedAmount != existing.amount ||
+        _currency != existing.currency ||
         _trimmedLabel != existing.label ||
         _categoryId != existing.categoryId ||
         _frequency != existing.frequency ||
@@ -176,6 +179,7 @@ class _EditRecurringExpenseSheetState
         await repo.create(
           label: _trimmedLabel,
           amount: amount,
+          currency: _currency,
           categoryId: _categoryId,
           frequency: _frequency,
           intervalDays: _frequency == RecurrenceFrequency.custom
@@ -190,6 +194,7 @@ class _EditRecurringExpenseSheetState
           id: widget.existing!.id,
           label: _trimmedLabel,
           amount: amount,
+          currency: _currency,
           categoryId: _categoryId,
           frequency: _frequency,
           intervalDays: _frequency == RecurrenceFrequency.custom
@@ -260,8 +265,18 @@ class _EditRecurringExpenseSheetState
               fontSize: 18,
               fontWeight: FontWeight.w700,
             ),
-            decoration: _fieldDecoration(hint: '9.99', prefix: '\$'),
+            decoration: _fieldDecoration(
+              hint: '9.99',
+              suffix: currencySymbol(_currency),
+            ),
           ),
+          const SizedBox(height: 8),
+          _CurrencyPicker(
+            value: _currency,
+            onChanged: (c) => setState(() => _currency = c),
+          ),
+          if (_currency != kBaseCurrency)
+            _DirhamEstimate(amount: _parsedAmount, currency: _currency),
           const SizedBox(height: 16),
           const _SectionLabel('Frequency'),
           const SizedBox(height: 6),
@@ -409,6 +424,88 @@ class _EditRecurringExpenseSheetState
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+      ),
+    );
+  }
+}
+
+/// What the price is in: DH, $ or €.
+class _CurrencyPicker extends StatelessWidget {
+  final String value;
+  final ValueChanged<String> onChanged;
+  const _CurrencyPicker({required this.value, required this.onChanged});
+
+  static const _names = {
+    'MAD': 'Moroccan dirham',
+    'USD': 'US dollar',
+    'EUR': 'Euro',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final c in kBillCurrencies) ...[
+          if (c != kBillCurrencies.first) const SizedBox(width: 8),
+          Expanded(
+            child: Semantics(
+              button: true,
+              selected: c == value,
+              inMutuallyExclusiveGroup: true,
+              label: _names[c],
+              excludeSemantics: true,
+              child: Material(
+                color: c == value ? AppColors.accent : AppColors.background,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    if (c == value) return;
+                    HapticFeedback.selectionClick();
+                    onChanged(c);
+                  },
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Center(
+                      child: Text(
+                        currencySymbol(c),
+                        style: AppTextStyles.labelStrong.copyWith(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: c == value
+                              ? AppColors.onAccent
+                              : AppColors.inkMid,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DirhamEstimate extends ConsumerWidget {
+  final double? amount;
+  final String currency;
+  const _DirhamEstimate({required this.amount, required this.currency});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rate = ref.watch(exchangeRatesProvider).value?[currency];
+    final about = amount != null && rate != null
+        ? 'About ${formatMoney(amount! * rate)} today. '
+        : '';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+      child: Text(
+        '${about}Each payment uses the rate of the day, and you can correct it '
+        'when you confirm.',
+        style: AppTextStyles.body.copyWith(color: AppColors.inkMid),
       ),
     );
   }

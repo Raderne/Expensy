@@ -60,7 +60,7 @@ class BudgetWidgetProvider : BlockWidgetProvider("budget") {
             spent <= target + 0.005 -> Pace.ON
             else -> Pace.AHEAD
         }
-        val perDay = "${usd((left - billsDue).coerceAtLeast(0.0) / after.coerceAtLeast(1))}/day"
+        val perDay = "${dirhams((left - billsDue).coerceAtLeast(0.0) / after.coerceAtLeast(1))}/day"
         val daysText = "$after ${if (after == 1) "day" else "days"}"
         val tag = when (pace) {
             Pace.ON -> "On pace"
@@ -73,8 +73,8 @@ class BudgetWidgetProvider : BlockWidgetProvider("budget") {
             billsDue > 0 -> "$perDay after bills"
             else -> "$perDay · $daysText"
         }
-        val used = "${usd(spent)} of ${usd(budget)}"
-        val big = usd(abs(left))
+        val used = "${dirhams(spent)} of ${dirhams(budget)}"
+        val big = dirhams(abs(left))
         val label = if (pace == Pace.OVER) "Over for $monthName" else "Left for $monthName"
 
         return WidgetFace("$label: $big. $tag. $sub. $used spent.", "expensy://home") {
@@ -152,9 +152,7 @@ class BudgetWidgetProvider : BlockWidgetProvider("budget") {
         fun amount(raw: String?): Double =
             raw?.replace(Regex("[^0-9.]"), "")?.toDoubleOrNull() ?: 0.0
 
-        fun usd(value: Double): String =
-            NumberFormat.getCurrencyInstance(Locale.US)
-                .apply { maximumFractionDigits = 0 }
-                .format(value)
+        fun dirhams(value: Double): String =
+            NumberFormat.getIntegerInstance(Locale.US).format(value) + "\u00A0DH"
     }
 }

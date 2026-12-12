@@ -66,13 +66,13 @@ double _monthlyAmount(RecurringExpense s) {
 /// Mirrors the backend split math (`owedForShare`): PERCENT shares scale with
 /// the amount, AMOUNT shares are a fixed value. Never negative.
 double _ownShare(RecurringExpense s) {
-  if (s.shares.isEmpty) return s.amount;
+  if (s.shares.isEmpty) return s.baseAmount;
   var owed = 0.0;
   for (final share in s.shares) {
     owed += share.shareType == ShareType.percent
-        ? s.amount * share.shareValue / 100
+        ? s.baseAmount * share.shareValue / 100
         : share.shareValue;
   }
-  final own = s.amount - owed;
+  final own = s.baseAmount - owed;
   return own < 0 ? 0 : own;
 }
