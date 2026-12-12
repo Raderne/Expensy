@@ -1,14 +1,23 @@
-import { Prisma } from '../lib/prismaTypes.js';
+import type { Prisma } from '../lib/prismaTypes.js';
 import { prisma } from '../lib/prisma.js';
 
-export const exchangeRateRepository = {
-  findLatest: (currency: string) =>
-    prisma.exchangeRate.findFirst({ where: { currency }, orderBy: [{ date: 'desc' }] }),
+export interface DailyRate {
+  currency: string;
+  date: Date;
+  // Dirhams for one unit.
+  rate: Prisma.Decimal;
+}
 
-  save: (currency: string, date: Date, rate: Prisma.Decimal) =>
-    prisma.exchangeRate.upsert({
-      where: { currency_date: { currency, date } },
-      create: { currency, date, rate },
-      update: { rate },
-    }),
+export const exchangeRateRepository = {
+  // The newest rate of every currency.
+  findLatest: () => prisma.$queryRaw<DailyRate[]>`
+    SELECT DISTINCT ON ("currency") "currency", "date", "rate"
+    FROM "ExchangeRate"
+    WHERE "deletedAt" IS NULL
+    ORDER BY "currency", "date" DESC
+  `,
+
+  // A published rate doesn't change, so days already saved are skipped.
+  saveAll: (rates: DailyRate[]) =>
+    prisma.exchangeRate.createMany({ data: rates, skipDuplicates: true }),
 };

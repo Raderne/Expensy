@@ -34,6 +34,12 @@ recurringExpensesRouter.get(
   requireAuth,
   asyncHandler(recurringExpenseController.exchangeRates),
 );
+recurringExpensesRouter.put(
+  '/me/currencies',
+  requireAuth,
+  idempotencyMiddleware,
+  asyncHandler(recurringExpenseController.selectCurrencies),
+);
 recurringExpensesRouter.get(
   '/me/expenses/upcoming',
   requireAuth,

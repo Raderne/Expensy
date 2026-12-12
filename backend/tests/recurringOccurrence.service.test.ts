@@ -112,20 +112,18 @@ vi.mock('../src/repositories/recurringOccurrenceRepository.js', () => ({
   },
 }));
 
-const findLastInCurrency = vi.fn(async (): Promise<unknown> => null);
+const findLastByCurrency = vi.fn(async (): Promise<unknown[]> => []);
 vi.mock('../src/repositories/exchangeRateRepository.js', () => ({
   exchangeRateRepository: {
-    findLatest: vi.fn(async (currency: string) => ({
-      currency,
-      date: new Date('2026-06-05'),
-      rate: new Prisma.Decimal(10),
-    })),
+    findLatest: vi.fn(async () => [
+      { currency: 'USD', date: new Date('2026-06-05'), rate: new Prisma.Decimal(10) },
+    ]),
   },
 }));
 
 vi.mock('../src/repositories/transactionRepository.js', () => ({
   transactionRepository: {
-    findLastInCurrency,
+    findLastByCurrency,
     create: vi.fn(async (input: Record<string, unknown>) => {
       txCounter += 1;
       createdTx.push(input);
@@ -187,11 +185,14 @@ describe('bills in another currency', () => {
     });
   // Last month: $24 at an official 9.50, and the bank took 2% more.
   const lastPayment = (paid: number) =>
-    findLastInCurrency.mockResolvedValueOnce({
-      amount: new Prisma.Decimal(-paid),
-      originalAmount: new Prisma.Decimal(24),
-      exchangeRate: new Prisma.Decimal(9.5),
-    });
+    findLastByCurrency.mockResolvedValueOnce([
+      {
+        amount: new Prisma.Decimal(-paid),
+        originalAmount: new Prisma.Decimal(24),
+        originalCurrency: 'USD',
+        exchangeRate: new Prisma.Decimal(9.5),
+      },
+    ]);
 
   it('shows the dirham estimate next to the price', async () => {
     claude();

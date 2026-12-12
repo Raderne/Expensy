@@ -49,6 +49,9 @@ model User {
   // Displayed balance = openingBalance + SUM(transactions). Flat offset; may be negative.
   openingBalance Decimal @default(0) @db.Decimal(12, 2)
 
+  // Currencies added to the default dirham and dollar, as ISO codes.
+  extraCurrencies String[] @default([])
+
   // Base audit fields
   id          String    @id @default(cuid())
   createdAt   DateTime  @default(now())

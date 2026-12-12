@@ -4,8 +4,17 @@ import 'package:intl/intl.dart';
 const kBaseCurrency = 'MAD';
 const kCurrencySymbol = 'DH';
 
-/// Currencies a bill can be priced in, dirhams first.
-const kBillCurrencies = [kBaseCurrency, 'USD', 'EUR'];
+/// What every account can price bills in. Others are added in settings.
+const kDefaultCurrencies = [kBaseCurrency, 'USD'];
+
+/// Signs that can only mean one currency here; the rest show their code, since
+/// "$" could also be a Canadian dollar.
+const _signs = {
+  kBaseCurrency: kCurrencySymbol,
+  'USD': r'$',
+  'EUR': '€',
+  'GBP': '£',
+};
 
 /// True minus sign (U+2212). Same width as "+", unlike the hyphen.
 const String kMinus = '−';
@@ -26,24 +35,56 @@ String formatMoney(double value, {bool signed = false, int decimalDigits = 2}) {
   return signed ? '+$body' : body;
 }
 
-/// An amount in its own [currency]: `$24`, `€9.99`, `1,234 DH`. Cents only when
-/// there are some.
+/// An amount in its own [currency]: `$24`, `€9.99`, `20 CAD`, `1,234 DH`. Cents
+/// only when there are some.
 String formatIn(double value, String currency) {
   final digits = value == value.roundToDouble() ? 0 : 2;
   if (currency == kBaseCurrency) {
     return formatMoney(value, decimalDigits: digits);
   }
-  return NumberFormat.simpleCurrency(
+  final number = NumberFormat.decimalPatternDigits(
     locale: 'en_US',
-    name: currency,
     decimalDigits: digits,
   ).format(value);
+  final sign = _signs[currency];
+  return sign == null ? '$number\u00A0$currency' : '$sign$number';
 }
 
-/// The sign for a currency button or field: `DH`, `$`, `€`.
-String currencySymbol(String currency) => currency == kBaseCurrency
-    ? kCurrencySymbol
-    : NumberFormat.simpleCurrency(
-        locale: 'en_US',
-        name: currency,
-      ).currencySymbol;
+/// The sign for a currency button or field: `DH`, `$`, `€`, `CAD`.
+String currencySymbol(String currency) => _signs[currency] ?? currency;
+
+String currencyName(String currency) => _names[currency] ?? currency;
+
+const _names = {
+  'MAD': 'Moroccan dirham',
+  'USD': 'US dollar',
+  'EUR': 'Euro',
+  'GBP': 'British pound',
+  'AED': 'UAE dirham',
+  'AUD': 'Australian dollar',
+  'BHD': 'Bahraini dinar',
+  'BRL': 'Brazilian real',
+  'CAD': 'Canadian dollar',
+  'CHF': 'Swiss franc',
+  'CNY': 'Chinese yuan',
+  'DKK': 'Danish krone',
+  'DZD': 'Algerian dinar',
+  'EGP': 'Egyptian pound',
+  'GIP': 'Gibraltar pound',
+  'INR': 'Indian rupee',
+  'JOD': 'Jordanian dinar',
+  'JPY': 'Japanese yen',
+  'KWD': 'Kuwaiti dinar',
+  'LYD': 'Libyan dinar',
+  'MRU': 'Mauritanian ouguiya',
+  'NOK': 'Norwegian krone',
+  'OMR': 'Omani rial',
+  'QAR': 'Qatari riyal',
+  'RUB': 'Russian ruble',
+  'SAR': 'Saudi riyal',
+  'SEK': 'Swedish krona',
+  'TND': 'Tunisian dinar',
+  'TRY': 'Turkish lira',
+  'XOF': 'West African CFA franc',
+  'ZAR': 'South African rand',
+};

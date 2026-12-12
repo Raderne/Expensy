@@ -1,17 +1,25 @@
 import { z } from 'zod';
-import { BASE_CURRENCY, FOREIGN_CURRENCIES } from '../lib/currency.js';
+import { BASE_CURRENCY, DEFAULT_CURRENCIES } from '../lib/currency.js';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
 import { Prisma } from '../lib/prismaTypes.js';
 import { exchangeRateRepository } from '../repositories/exchangeRateRepository.js';
 import { transactionRepository } from '../repositories/transactionRepository.js';
+import { userRepository } from '../repositories/userRepository.js';
 
-// Frankfurter republishes Bank Al-Maghrib's daily rates. No key needed; only
-// currency codes are sent.
-const SOURCE = 'https://api.frankfurter.dev/v2/rates';
+// Frankfurter republishes Bank Al-Maghrib's daily rates. No key needed; nothing
+// about the user is sent.
+const SOURCE = `https://api.frankfurter.dev/v2/rates?base=${BASE_CURRENCY}&providers=BAM`;
 
 const responseSchema = z
-  .array(z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), rate: z.number().positive() }))
+  .array(
+    z.object({
+      date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      quote: z.string().regex(/^[A-Z]{3}$/),
+      // Units for one dirham.
+      rate: z.number().positive(),
+    }),
+  )
   .min(1);
 
 export interface CurrencyRate {
@@ -50,9 +58,16 @@ export class Rates {
 const MIN_MARKUP = 0.95;
 const MAX_MARKUP = 1.1;
 
-const lastMarkup = async (userId: string, currency: string): Promise<Prisma.Decimal> => {
+const markupOf = (
+  last:
+    | {
+        amount: Prisma.Decimal;
+        originalAmount: Prisma.Decimal | null;
+        exchangeRate: Prisma.Decimal | null;
+      }
+    | undefined,
+): Prisma.Decimal => {
   const none = new Prisma.Decimal(1);
-  const last = await transactionRepository.findLastInCurrency(userId, currency);
   if (!last?.originalAmount || !last.exchangeRate) return none;
   const atOfficialRate = last.originalAmount.times(last.exchangeRate);
   if (atOfficialRate.lte(0)) return none;
@@ -60,58 +75,88 @@ const lastMarkup = async (userId: string, currency: string): Promise<Prisma.Deci
   return markup.gte(MIN_MARKUP) && markup.lte(MAX_MARKUP) ? markup : none;
 };
 
+const loadAll = async (userId: string): Promise<Map<string, CurrencyRate>> => {
+  const [latest, payments] = await Promise.all([
+    exchangeRateRepository.findLatest(),
+    transactionRepository.findLastByCurrency(userId),
+  ]);
+  return new Map(
+    latest.map(({ currency, rate, date }) => {
+      const markup = markupOf(payments.find((p) => p.originalCurrency === currency));
+      return [currency, { official: rate, expected: rate.times(markup), date }];
+    }),
+  );
+};
+
+export interface CurrenciesDto {
+  // What the user added to the default dirham and dollar.
+  selected: string[];
+  // Every currency there is a rate for, and the dirhams one unit likely costs.
+  rates: { currency: string; rate: number; date: string }[];
+}
+
 export const exchangeRateService = {
-  // Rates for the currencies given; makes no queries when all are dirhams.
+  // Makes no queries when every currency given is the dirham.
   async load(userId: string, currencies: Iterable<string>): Promise<Rates> {
-    const foreign = [...new Set(currencies)].filter((c) => c !== BASE_CURRENCY);
-    const entries = await Promise.all(
-      foreign.map(async (currency): Promise<[string, CurrencyRate] | null> => {
-        const [latest, markup] = await Promise.all([
-          exchangeRateRepository.findLatest(currency),
-          lastMarkup(userId, currency),
-        ]);
-        if (!latest) return null;
-        return [
-          currency,
-          { official: latest.rate, expected: latest.rate.times(markup), date: latest.date },
-        ];
-      }),
-    );
-    return new Rates(new Map(entries.filter((e) => e !== null)));
+    const foreign = [...currencies].some((c) => c !== BASE_CURRENCY);
+    return new Rates(foreign ? await loadAll(userId) : new Map());
   },
 
-  async list(userId: string): Promise<{ currency: string; rate: number; date: string }[]> {
-    const rates = await exchangeRateService.load(userId, FOREIGN_CURRENCIES);
-    return FOREIGN_CURRENCIES.map((currency) => {
-      const { expected, date } = rates.get(currency);
-      return {
+  async list(userId: string): Promise<CurrenciesDto> {
+    const [rates, selected] = await Promise.all([
+      loadAll(userId),
+      userRepository.getExtraCurrencies(userId),
+    ]);
+    return {
+      selected,
+      rates: [...rates].map(([currency, { expected, date }]) => ({
         currency,
         rate: expected.toDecimalPlaces(6).toNumber(),
         date: date.toISOString().slice(0, 10),
-      };
-    });
+      })),
+    };
+  },
+
+  // Replaces the currencies the user added. Bills already priced in a removed
+  // one keep it.
+  async select(userId: string, currencies: string[]): Promise<{ selected: string[] }> {
+    const extra = [...new Set(currencies)].filter((c) => !DEFAULT_CURRENCIES.includes(c));
+    await exchangeRateService.requireSupported(extra);
+    return { selected: await userRepository.updateExtraCurrencies(userId, extra) };
+  },
+
+  // A bill in a currency without a rate could never be shown in dirhams.
+  async requireSupported(currencies: string[]): Promise<void> {
+    const foreign = currencies.filter((c) => c !== BASE_CURRENCY);
+    if (foreign.length === 0) return;
+    const known = new Set((await exchangeRateRepository.findLatest()).map((r) => r.currency));
+    const unknown = foreign.find((c) => !known.has(c));
+    if (unknown) {
+      throw new AppError({
+        status: 400,
+        code: 'CURRENCY_NOT_SUPPORTED',
+        message: `${unknown} is not supported`,
+      });
+    }
   },
 
   // Saves the newest published rates. A failure keeps the last saved ones.
   async refresh(): Promise<void> {
-    await Promise.all(
-      FOREIGN_CURRENCIES.map(async (currency) => {
-        try {
-          const res = await fetch(
-            `${SOURCE}?base=${currency}&quotes=${BASE_CURRENCY}&providers=BAM`,
-            { signal: AbortSignal.timeout(15_000) },
-          );
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const [latest] = responseSchema.parse(await res.json());
-          await exchangeRateRepository.save(
-            currency,
-            new Date(`${latest!.date}T00:00:00.000Z`),
-            new Prisma.Decimal(latest!.rate),
-          );
-        } catch (err) {
-          logger.warn({ err, currency }, 'exchange rate update failed; keeping the last rate');
-        }
-      }),
-    );
+    try {
+      const res = await fetch(SOURCE, { signal: AbortSignal.timeout(15_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const published = responseSchema.parse(await res.json());
+      await exchangeRateRepository.saveAll(
+        published
+          .filter((r) => r.quote !== BASE_CURRENCY)
+          .map((r) => ({
+            currency: r.quote,
+            date: new Date(`${r.date}T00:00:00.000Z`),
+            rate: new Prisma.Decimal(1).div(r.rate).toDecimalPlaces(8),
+          })),
+      );
+    } catch (err) {
+      logger.warn({ err }, 'exchange rate update failed; keeping the last rates');
+    }
   },
 };

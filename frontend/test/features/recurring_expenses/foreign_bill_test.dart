@@ -3,6 +3,7 @@ import 'package:expensy/core/data/categories_repository.dart';
 import 'package:expensy/core/models/category.dart';
 import 'package:expensy/features/recurring_confirmations/domain/pending_occurrence.dart';
 import 'package:expensy/features/recurring_confirmations/presentation/confirmation_modal.dart';
+import 'package:expensy/features/recurring_expenses/application/currencies_controller.dart';
 import 'package:expensy/features/recurring_expenses/application/recurring_expenses_controller.dart';
 import 'package:expensy/features/recurring_expenses/data/recurring_expenses_repository.dart';
 import 'package:expensy/features/recurring_expenses/domain/recurring_expense.dart';
@@ -30,10 +31,14 @@ class _Repo extends RecurringExpensesRepository {
   (double, String)? saved;
 
   @override
-  Future<Map<String, double>> exchangeRates() async => {'USD': 10.25};
+  Future<Currencies> currencies() async =>
+      const Currencies(rates: {'USD': 10.25, 'EUR': 11.0, 'XOF': 0.0168});
 
   @override
+  Future<List<String>> selectCurrencies(List<String> currencies) async =>
+      currencies;
 
+  @override
   @override
   Future<RecurringExpense> update({
     required String id,
@@ -64,7 +69,9 @@ void main() {
     expect([usd, old].activeMonthlyTotal, 270);
   });
 
-  testWidgets('switching a bill to dollars shows and saves it', (tester) async {
+  testWidgets('a bill can be switched to dollars or an added currency', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(390 * 3, 1400 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -103,9 +110,22 @@ void main() {
     expect(find.textContaining('About 246.00\u00A0DH today'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
+    // Euro isn't offered until it is added.
+    expect(find.text('€'), findsNothing);
+    await tester.tap(find.byIcon(Icons.add_rounded));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('100 XOF = 1.68\u00A0DH'), findsOneWidget);
+    await tester.tap(find.text('Euro'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Euro'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('About 264.00\u00A0DH today'), findsOneWidget);
+
     await tester.tap(find.text('Save changes'));
     await tester.pump();
-    expect(repo.saved, (24.0, 'USD'));
+    expect(repo.saved, (24.0, 'EUR'));
   });
 
   testWidgets('confirming a dollar bill records the dirhams typed', (

@@ -19,7 +19,9 @@ import '../../goals/application/goals_controller.dart';
 import '../../goals/domain/goal.dart';
 import '../../income/application/income_controller.dart';
 import '../../income/presentation/widgets/add_side_income_sheet.dart';
+import '../../recurring_expenses/application/currencies_controller.dart';
 import '../../recurring_expenses/application/recurring_expenses_controller.dart';
+import '../../recurring_expenses/presentation/widgets/currencies_sheet.dart';
 import 'widgets/change_password_sheet.dart';
 import 'widgets/edit_budget_sheet.dart';
 import 'widgets/edit_name_sheet.dart';
@@ -91,6 +93,8 @@ class ProfileSettingsList extends ConsumerWidget {
       ),
       _ => ('None set', 'Recurring'),
     };
+    final currencies =
+        ref.watch(currenciesControllerProvider).value ?? const Currencies();
     final goals = ref.watch(goalsControllerProvider).value ?? const <Goal>[];
     final goalsSummary = goals.isEmpty
         ? 'Set a savings goal'
@@ -218,6 +222,14 @@ class ProfileSettingsList extends ConsumerWidget {
         SectionCard(
           title: 'App',
           children: [
+            SettingsRow(
+              icon: Icons.currency_exchange_rounded,
+              label: 'Currencies',
+              value: currencies.enabled.map(currencySymbol).join(', '),
+              onTap: () =>
+                  showEditSheet<void>(context, (_) => const CurrenciesSheet()),
+            ),
+            const SettingsDivider(),
             SettingsRow(
               icon: Icons.widgets_outlined,
               label: 'Home screen widgets',

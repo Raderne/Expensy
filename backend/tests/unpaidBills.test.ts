@@ -12,11 +12,13 @@ vi.mock('../src/repositories/recurringExpenseRepository.js', () => ({
 }));
 vi.mock('../src/repositories/exchangeRateRepository.js', () => ({
   exchangeRateRepository: {
-    findLatest: vi.fn(async () => ({ rate: new Prisma.Decimal(10), date: new Date() })),
+    findLatest: vi.fn(async () => [
+      { currency: 'USD', rate: new Prisma.Decimal(10), date: new Date() },
+    ]),
   },
 }));
 vi.mock('../src/repositories/transactionRepository.js', () => ({
-  transactionRepository: { findLastInCurrency: vi.fn(async () => null) },
+  transactionRepository: { findLastByCurrency: vi.fn(async () => []) },
 }));
 vi.mock('../src/repositories/categoryRepository.js', () => ({ categoryRepository: {} }));
 vi.mock('../src/repositories/contactRepository.js', () => ({ contactRepository: {} }));

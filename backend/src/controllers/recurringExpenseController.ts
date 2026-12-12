@@ -3,6 +3,7 @@ import { AppError } from '../lib/errors.js';
 import {
   createRecurringExpenseBodySchema,
   recurringExpenseIdParamsSchema,
+  selectCurrenciesBodySchema,
   updateRecurringExpenseBodySchema,
   upcomingBillsQuerySchema,
 } from '../schemas/recurringExpenses.js';
@@ -46,10 +47,15 @@ export const recurringExpenseController = {
     res.status(204).send();
   },
 
-  // What one unit of each foreign currency is likely to cost the user.
+  // The user's currencies, and what one unit of each is likely to cost them.
   async exchangeRates(req: Request, res: Response): Promise<void> {
-    const rates = await exchangeRateService.list(requireUserId(req));
-    res.json({ rates });
+    res.json(await exchangeRateService.list(requireUserId(req)));
+  },
+
+  async selectCurrencies(req: Request, res: Response): Promise<void> {
+    const userId = requireUserId(req);
+    const { currencies } = selectCurrenciesBodySchema.parse(req.body);
+    res.json(await exchangeRateService.select(userId, currencies));
   },
 
   async upcoming(req: Request, res: Response): Promise<void> {

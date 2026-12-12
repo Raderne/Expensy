@@ -211,6 +211,7 @@ export const recurringExpenseService = {
       shares?: { contactId: string; shareType: 'AMOUNT' | 'PERCENT'; shareValue: number }[];
     },
   ): Promise<RecurringExpenseDto> {
+    if (input.currency) await exchangeRateService.requireSupported([input.currency]);
     const categoryId = await resolveCategoryId(input.categoryId, userId);
     const amount = new Prisma.Decimal(input.amount);
     const shareInputs = await validateShares(userId, amount, input.shares ?? []);
@@ -256,6 +257,8 @@ export const recurringExpenseService = {
         message: 'Recurring expense not found',
       });
     }
+
+    if (input.currency) await exchangeRateService.requireSupported([input.currency]);
 
     const data: Parameters<typeof recurringExpenseRepository.update>[2] = {};
     if (input.label !== undefined) data.label = input.label;

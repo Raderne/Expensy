@@ -1,8 +1,7 @@
 import { z } from 'zod';
-import { BASE_CURRENCY, FOREIGN_CURRENCIES } from '../lib/currency.js';
 
 const amountSchema = z.number().positive().max(1_000_000);
-const currencySchema = z.enum([BASE_CURRENCY, ...FOREIGN_CURRENCIES]);
+const currencySchema = z.string().regex(/^[A-Z]{3}$/);
 const labelSchema = z.string().trim().min(1).max(40);
 const frequencySchema = z.enum(['WEEKLY', 'BIWEEKLY', 'MONTHLY', 'CUSTOM']);
 const intervalDaysSchema = z.number().int().min(1).max(365);
@@ -86,6 +85,10 @@ export const updateRecurringExpenseBodySchema = z
   .refine((body) => Object.keys(body).length > 0, {
     message: 'At least one field is required',
   });
+
+export const selectCurrenciesBodySchema = z.object({
+  currencies: z.array(currencySchema).max(200),
+});
 
 export const recurringExpenseIdParamsSchema = z.object({
   id: z.string().min(1),

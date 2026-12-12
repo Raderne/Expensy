@@ -103,9 +103,10 @@ export const transactionRepository = {
     }),
 
   // The payment most recently recorded in a foreign currency.
-  findLastInCurrency: (userId: string, currency: string) =>
-    prisma.transaction.findFirst({
-      where: { userId, originalCurrency: currency },
+  findLastByCurrency: (userId: string) =>
+    prisma.transaction.findMany({
+      where: { userId, originalCurrency: { not: null } },
+      distinct: ['originalCurrency'],
       orderBy: [{ createdAt: 'desc' }],
     }),
 

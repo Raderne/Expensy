@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/dio_client.dart';
 import '../../shared/domain/recurring_share_draft.dart';
+import '../application/currencies_controller.dart';
 import '../domain/recurring_expense.dart';
 import '../domain/upcoming_bill.dart';
 
@@ -99,15 +100,20 @@ class RecurringExpensesRepository {
     );
   }
 
-  /// Dirhams one unit of each foreign currency is likely to cost, by code.
-  Future<Map<String, double>> exchangeRates() async {
+  Future<Currencies> currencies() async {
     final res = await _dio.get<Map<String, dynamic>>('/me/exchange-rates');
     _ensureOk(res);
-    return {
-      for (final r
-          in (res.data!['rates'] as List<dynamic>).cast<Map<String, dynamic>>())
-        r['currency'] as String: (r['rate'] as num).toDouble(),
-    };
+    return Currencies.fromJson(res.data!);
+  }
+
+  /// Replaces the currencies added to the default ones; returns what was saved.
+  Future<List<String>> selectCurrencies(List<String> currencies) async {
+    final res = await _dio.put<Map<String, dynamic>>(
+      '/me/currencies',
+      data: {'currencies': currencies},
+    );
+    _ensureOk(res);
+    return (res.data!['selected'] as List<dynamic>).cast<String>();
   }
 
   Future<void> remove(String id) async {
@@ -165,7 +171,3 @@ final recurringExpensesRepositoryProvider =
     Provider<RecurringExpensesRepository>(
       (ref) => RecurringExpensesRepository(ref.watch(dioProvider)),
     );
-
-final exchangeRatesProvider = FutureProvider.autoDispose<Map<String, double>>(
-  (ref) => ref.watch(recurringExpensesRepositoryProvider).exchangeRates(),
-);

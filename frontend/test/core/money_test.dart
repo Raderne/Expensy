@@ -12,6 +12,8 @@ void main() {
   test('other currencies keep their own sign', () {
     expect(formatIn(24, 'USD'), '\$24');
     expect(formatIn(9.99, 'EUR'), '€9.99');
+    // Not "$20": that would read as US dollars.
+    expect(formatIn(20, 'CAD'), '20\u00A0CAD');
     expect(formatIn(249, 'MAD'), '249\u00A0DH');
   });
 }

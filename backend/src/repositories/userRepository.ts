@@ -26,6 +26,19 @@ export const userRepository = {
     });
     return user?.openingBalance.toNumber() ?? 0;
   },
+
+  updateExtraCurrencies: async (id: string, extraCurrencies: string[]): Promise<string[]> => {
+    const user = await prisma.user.update({ where: { id }, data: { extraCurrencies } });
+    return user.extraCurrencies;
+  },
+
+  getExtraCurrencies: async (id: string): Promise<string[]> => {
+    const user = await prisma.user.findFirst({
+      where: { id },
+      select: { extraCurrencies: true },
+    });
+    return user?.extraCurrencies ?? [];
+  },
 };
 
 export type UserRepository = typeof userRepository;

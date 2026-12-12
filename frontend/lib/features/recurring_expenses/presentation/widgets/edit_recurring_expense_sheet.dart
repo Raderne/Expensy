@@ -16,7 +16,9 @@ import '../../../recurring_confirmations/presentation/postponed_cycle_section.da
 import '../../../shared/domain/recurring_share_draft.dart';
 import '../../../shared/presentation/widgets/recurring_share_editor.dart';
 import '../../../transactions/application/transactions_controller.dart';
+import '../../application/currencies_controller.dart';
 import '../../application/recurring_expenses_controller.dart';
+import 'currencies_sheet.dart';
 import '../../application/upcoming_bills_controller.dart';
 import '../../data/recurring_expenses_repository.dart';
 import '../../domain/recurring_expense.dart';
@@ -429,62 +431,88 @@ class _EditRecurringExpenseSheetState
   }
 }
 
-/// What the price is in: DH, $ or €.
-class _CurrencyPicker extends StatelessWidget {
+/// What the price is in: DH, $ or one the user added. The last button adds more.
+class _CurrencyPicker extends ConsumerWidget {
   final String value;
   final ValueChanged<String> onChanged;
   const _CurrencyPicker({required this.value, required this.onChanged});
 
-  static const _names = {
-    'MAD': 'Moroccan dirham',
-    'USD': 'US dollar',
-    'EUR': 'Euro',
-  };
-
   @override
-  Widget build(BuildContext context) {
-    return Row(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currencies =
+        ref.watch(currenciesControllerProvider).value ?? const Currencies();
+    // A bill keeps its currency even after that one was turned off.
+    final options = {...currencies.enabled, value};
+    return GridView(
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisExtent: 44,
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+      ),
       children: [
-        for (final c in kBillCurrencies) ...[
-          if (c != kBillCurrencies.first) const SizedBox(width: 8),
-          Expanded(
-            child: Semantics(
-              button: true,
+        for (final c in options)
+          Semantics(
+            button: true,
+            selected: c == value,
+            inMutuallyExclusiveGroup: true,
+            label: currencyName(c),
+            excludeSemantics: true,
+            child: _PickerButton(
               selected: c == value,
-              inMutuallyExclusiveGroup: true,
-              label: _names[c],
-              excludeSemantics: true,
-              child: Material(
-                color: c == value ? AppColors.accent : AppColors.background,
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: () {
-                    if (c == value) return;
-                    HapticFeedback.selectionClick();
-                    onChanged(c);
-                  },
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 44),
-                    child: Center(
-                      child: Text(
-                        currencySymbol(c),
-                        style: AppTextStyles.labelStrong.copyWith(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: c == value
-                              ? AppColors.onAccent
-                              : AppColors.inkMid,
-                        ),
-                      ),
-                    ),
-                  ),
+              onTap: () {
+                if (c == value) return;
+                HapticFeedback.selectionClick();
+                onChanged(c);
+              },
+              child: Text(
+                currencySymbol(c),
+                style: AppTextStyles.labelStrong.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: c == value ? AppColors.onAccent : AppColors.inkMid,
                 ),
               ),
             ),
           ),
-        ],
+        _PickerButton(
+          onTap: () =>
+              showEditSheet<void>(context, (_) => const CurrenciesSheet()),
+          child: Icon(
+            Icons.add_rounded,
+            size: 20,
+            color: AppColors.inkMid,
+            semanticLabel: 'More currencies',
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _PickerButton extends StatelessWidget {
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+  const _PickerButton({
+    this.selected = false,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.accent : AppColors.background,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Center(child: child),
+      ),
     );
   }
 }
@@ -496,7 +524,7 @@ class _DirhamEstimate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final rate = ref.watch(exchangeRatesProvider).value?[currency];
+    final rate = ref.watch(currenciesControllerProvider).value?.rates[currency];
     final about = amount != null && rate != null
         ? 'About ${formatMoney(amount! * rate)} today. '
         : '';
