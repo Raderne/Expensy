@@ -28,6 +28,27 @@ remain on the [GitHub releases page](https://github.com/Raderne/Expensy/releases
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-12
+
+Redesigned home-screen widgets, in the same bold blocks as the app.
+
+### Added
+
+- New **Goal** widget: shows progress on the goal furthest from done, in that goal's color.
+- Widgets can be made small: the budget shrinks to one line and Add expense to a single plus button.
+- The widget picker now shows a proper name and preview for each widget.
+
+### Changed
+
+- The **Budget** widget shows what's left this month, how much you can spend a day, and whether you're on pace, over pace or over budget.
+- **Add expense** and **Latest** are redesigned to match the app.
+- Widget settings are simpler: pick **Color**, **Dark** or **See-through** for each one, with a preview of your own figures. Looks you already chose carry over.
+- Empty widgets now tell you what to do next, like setting a budget.
+
+### Fixed
+
+- Widgets clear your figures when you sign out.
+
 ## [1.9.0] - 2026-12-06
 
 A clearer monthly review that finds where you could save.
