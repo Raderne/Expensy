@@ -28,6 +28,26 @@ remain on the [GitHub releases page](https://github.com/Raderne/Expensy/releases
 
 ## [Unreleased]
 
+## [1.11.0] - 2026-12-12
+
+Amounts in dirhams, and bills priced in dollars, euros or other currencies.
+
+### Added
+
+- Price a recurring bill in **dollars** and the app works out the dirhams for each payment, using Bank Al-Maghrib's daily rate.
+- Correct the amount when you confirm a payment, and the next estimate includes what your bank adds.
+- New **Currencies** setting in Me: dirham and dollar are always on, and you can add the euro, pound and others.
+- Payments and upcoming bills in another currency also show their original price.
+
+### Changed
+
+- Every amount now shows in **DH**, in the app, the widgets and the AI review. Your saved amounts are unchanged.
+- The budget pace sets your recurring bills aside, so paying rent early in the month no longer looks like overspending.
+
+### Fixed
+
+- Tapping a widget now opens its own screen instead of always opening Home.
+
 ## [1.10.0] - 2026-12-12
 
 Redesigned home-screen widgets, in the same bold blocks as the app.
