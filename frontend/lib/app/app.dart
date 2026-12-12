@@ -14,8 +14,12 @@ import '../core/widgets/sync_banner.dart';
 import '../core/widgets_home/home_widget_service.dart';
 import '../core/widgets_home/widget_appearance_service.dart';
 import '../features/analytics/application/analytics_controller.dart';
+import '../features/auth/application/auth_controller.dart';
+import '../features/auth/domain/auth_state.dart';
 import '../features/contacts/data/contacts_repository.dart';
 import '../features/dashboard/application/dashboard_controller.dart';
+import '../features/goals/application/goals_controller.dart';
+import '../features/goals/domain/goal.dart';
 import '../features/shared/application/owed_controller.dart';
 import '../features/settings/application/widget_appearance_controller.dart';
 import '../features/transactions/application/transactions_controller.dart';
@@ -92,6 +96,10 @@ class _ExpensyAppState extends ConsumerState<ExpensyApp>
         router.push('/add');
       case 'transactions':
         router.go('/transactions');
+      case 'goals':
+        router.go('/profile/goals');
+      case 'budget':
+        router.go('/profile');
       default:
         router.go('/');
     }
@@ -108,14 +116,30 @@ class _ExpensyAppState extends ConsumerState<ExpensyApp>
   Widget build(BuildContext context) {
     // Push the latest dashboard snapshot to the home-screen widgets whenever it
     // changes — this covers app launch, SWR background refresh, and any mutation
-    // that invalidates the dashboard (add expense, delete, budget change). On
-    // logout the dashboard rebuilds to its empty state, which clears the widgets.
+    // that invalidates the dashboard (add expense, delete, budget change).
+    // The signed-out state has no month; it is handled by the auth listener, so
+    // a launch that is still restoring the session doesn't blank the widgets.
     ref.listen<AsyncValue<DashboardState>>(dashboardControllerProvider, (
       _,
       next,
     ) {
       final data = next.asData?.value;
-      if (data != null) unawaited(HomeWidgetService.sync(data));
+      if (data != null && data.month.isNotEmpty) {
+        unawaited(HomeWidgetService.sync(data));
+      }
+    });
+    ref.listen<AsyncValue<List<Goal>>>(goalsControllerProvider, (_, next) {
+      final signedIn =
+          ref.read(authControllerProvider).value is AuthAuthenticated;
+      final goals = next.asData?.value;
+      if (signedIn && goals != null) {
+        unawaited(HomeWidgetService.syncGoals(goals));
+      }
+    });
+    ref.listen<AsyncValue<AuthState>>(authControllerProvider, (_, next) {
+      if (next.asData?.value is AuthUnauthenticated) {
+        unawaited(HomeWidgetService.clear());
+      }
     });
 
     // When connectivity returns, try to flush the outbox.

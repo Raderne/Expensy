@@ -42,6 +42,7 @@
         <!-- Home-screen widgets (AppWidgets). -->
         <receiver
             android:name=".QuickAddWidgetProvider"
+            android:label="@string/widget_add_name"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -52,6 +53,7 @@
         </receiver>
         <receiver
             android:name=".BudgetWidgetProvider"
+            android:label="@string/widget_budget_name"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
@@ -61,7 +63,19 @@
                 android:resource="@xml/budget_widget_info"/>
         </receiver>
         <receiver
+            android:name=".GoalWidgetProvider"
+            android:label="@string/widget_goal_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/goal_widget_info"/>
+        </receiver>
+        <receiver
             android:name=".RecentTxWidgetProvider"
+            android:label="@string/widget_latest_name"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>

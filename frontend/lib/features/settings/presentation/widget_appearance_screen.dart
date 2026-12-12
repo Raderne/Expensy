@@ -2,91 +2,90 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/category_avatar.dart';
 import '../../../core/widgets/header_back_button.dart';
-import '../../../core/widgets/hero_gradient.dart';
+import '../../../core/widgets_home/home_widget_service.dart';
+import '../../dashboard/application/dashboard_controller.dart';
+import '../../dashboard/domain/budget_pace.dart';
+import '../../dashboard/domain/recent_transaction.dart';
+import '../../goals/application/goals_controller.dart';
+import '../../goals/domain/goal.dart';
 import '../application/widget_appearance_controller.dart';
 import '../domain/widget_appearance.dart';
 
-/// Per-widget-type background customization (Transparent | Solid, opacity, and
-/// Dark | Light | Match-phone color). Settings apply to all instances of each
-/// widget type and are pushed to the home screen as the user edits.
+/// One look per home-screen widget: Color, Dark or See-through. Each preview
+/// uses the user's own figures, and a change goes to the home screen at once.
 class WidgetAppearanceScreen extends ConsumerWidget {
   const WidgetAppearanceScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final topInset = MediaQuery.paddingOf(context).top;
-    final config = ref.watch(widgetAppearanceProvider);
+    final looks = ref.watch(widgetAppearanceProvider);
+    final inset = pageInsetOf(context);
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: CustomScrollView(
-        slivers: [
-          SliverToBoxAdapter(
-            child: HeroGradient(
-              padding: EdgeInsets.fromLTRB(
-                pageInsetOf(context),
-                topInset + 8,
-                pageInsetOf(context),
-                20,
-              ),
-              child: Column(
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(inset, 8, inset, 12),
+              child: Row(
                 children: [
-                  Row(
-                    children: [
-                      HeaderBackButton.onHero(onTap: () => context.pop()),
-                      const Spacer(),
-                      Text(
-                        'Widgets',
-                        style: AppTextStyles.titleM.copyWith(
-                          color: Colors.white,
-                        ),
+                  HeaderBackButton.onSurface(onTap: () => context.pop()),
+                  Expanded(
+                    child: Text(
+                      'Widgets',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.titleM.copyWith(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
                       ),
-                      const Spacer(),
-                      const SizedBox(width: 44),
-                    ],
+                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Style each home-screen widget. Changes apply to all copies of that widget.',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.body.copyWith(
-                      color: Colors.white.withValues(alpha: 0.75),
-                      fontSize: 13,
+                  const SizedBox(width: 44),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.fromLTRB(
+                  inset,
+                  0,
+                  inset,
+                  28 + MediaQuery.paddingOf(context).bottom,
+                ),
+                children: [
+                  for (final type in WidgetType.values)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _WidgetCard(
+                        type: type,
+                        look: looks[type] ?? type.defaultLook,
+                        onChanged: (look) => ref
+                            .read(widgetAppearanceProvider.notifier)
+                            .set(type, look),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                    child: Text(
+                      'To add one, hold an empty spot on your home screen, tap Widgets and look for Expensy.',
+                      textAlign: TextAlign.center,
+                      style: AppTextStyles.muted.copyWith(height: 1.5),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              pageInsetOf(context),
-              16,
-              pageInsetOf(context),
-              28,
-            ),
-            sliver: SliverList.list(
-              children: [
-                for (final type in WidgetType.values)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: _WidgetCard(
-                      type: type,
-                      appearance: config[type] ?? WidgetAppearance.defaults,
-                      onChanged: (a) => ref
-                          .read(widgetAppearanceProvider.notifier)
-                          .set(type, a),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -94,273 +93,522 @@ class WidgetAppearanceScreen extends ConsumerWidget {
 
 class _WidgetCard extends StatelessWidget {
   final WidgetType type;
-  final WidgetAppearance appearance;
-  final ValueChanged<WidgetAppearance> onChanged;
+  final WidgetLook look;
+  final ValueChanged<WidgetLook> onChanged;
 
   const _WidgetCard({
     required this.type,
-    required this.appearance,
+    required this.look,
     required this.onChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    final transparent = appearance.bg == WidgetBgStyle.transparent;
-
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.shadow,
-            blurRadius: 14,
-            offset: const Offset(0, 3),
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 2, 4, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    type.label,
+                    style: AppTextStyles.titleS.copyWith(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                Text(type.sizes, style: AppTextStyles.muted),
+              ],
+            ),
+          ),
+          // A stand-in wallpaper, so See-through reads as see-through.
+          ExcludeSemantics(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF6E93A3), Color(0xFF2C4350)],
+                ),
+              ),
+              child: MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.1,
+                child: _Preview(type: type, look: look),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          _LookPicker(
+            widgetLabel: type.label,
+            value: look,
+            onChanged: onChanged,
           ),
         ],
       ),
+    );
+  }
+}
+
+class _LookPicker extends StatelessWidget {
+  final String widgetLabel;
+  final WidgetLook value;
+  final ValueChanged<WidgetLook> onChanged;
+
+  const _LookPicker({
+    required this.widgetLabel,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceAlt,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          for (final look in WidgetLook.values)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: look == value,
+                inMutuallyExclusiveGroup: true,
+                label: '$widgetLabel, ${look.label}',
+                excludeSemantics: true,
+                child: Material(
+                  color: look == value ? AppColors.accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      if (look == value) return;
+                      HapticFeedback.selectionClick();
+                      onChanged(look);
+                    },
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Center(
+                        child: Text(
+                          look.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTextStyles.labelStrong.copyWith(
+                            color: look == value
+                                ? AppColors.onAccent
+                                : AppColors.inkMid,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Previews ─────────────────────────────────────────────────────────────────
+//
+// Flutter twins of the Kotlin-drawn widgets. Keep colors in step with
+// android/…/WidgetPainter.kt and the providers.
+
+/// Colors shared by the two dark looks.
+Color _cardOf(WidgetLook look) => look == WidgetLook.glass
+    ? AppColors.ground.withValues(alpha: 0.62)
+    : AppColors.surface;
+
+Color _softOf(WidgetLook look) =>
+    look == WidgetLook.glass ? const Color(0xFFDEDDE6) : AppColors.inkLight;
+
+final _usd = NumberFormat.simpleCurrency(locale: 'en_US', decimalDigits: 0);
+
+class _Preview extends ConsumerWidget {
+  final WidgetType type;
+  final WidgetLook look;
+  const _Preview({required this.type, required this.look});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    switch (type) {
+      case WidgetType.budget:
+        final info = ref
+            .watch(dashboardControllerProvider)
+            .value
+            ?.summary
+            .budget;
+        final now = DateTime.now();
+        return _BudgetPreview(
+          look: look,
+          // Without a budget, show an example rather than an empty card.
+          pace: info != null && info.isSet
+              ? BudgetPace.of(info, now)
+              : BudgetPace(
+                  budget: 2000,
+                  spent: 600,
+                  daysInMonth: DateTime(now.year, now.month + 1, 0).day,
+                  day: 15,
+                ),
+        );
+      case WidgetType.quickAdd:
+        return _AddPreview(look: look);
+      case WidgetType.goal:
+        final goals = ref.watch(goalsControllerProvider).value ?? const [];
+        return _GoalPreview(
+          look: look,
+          goal:
+              widgetGoal(goals) ??
+              const Goal(
+                id: '',
+                name: 'Trip',
+                icon: 'flight',
+                color: '#2DD4BF',
+                targetAmount: 3000,
+                savedAmount: 1000,
+              ),
+        );
+      case WidgetType.recent:
+        final rows =
+            ref.watch(dashboardControllerProvider).value?.recentTransactions ??
+            const <RecentTransaction>[];
+        return _LatestPreview(look: look, rows: rows.take(2).toList());
+    }
+  }
+}
+
+class _Block extends StatelessWidget {
+  final Color color;
+  final double? width;
+  final double height;
+  final Widget child;
+
+  const _Block({
+    required this.color,
+    this.width,
+    required this.height,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: color,
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: child,
+  );
+}
+
+class _Bar extends StatelessWidget {
+  final double value;
+  final Color fill;
+  final Color track;
+  const _Bar({required this.value, required this.fill, required this.track});
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+    borderRadius: BorderRadius.circular(4),
+    child: LinearProgressIndicator(
+      value: value.clamp(0.0, 1.0),
+      minHeight: 8,
+      color: fill,
+      backgroundColor: track,
+    ),
+  );
+}
+
+class _BudgetPreview extends StatelessWidget {
+  final WidgetLook look;
+  final BudgetPace pace;
+  const _BudgetPreview({required this.look, required this.pace});
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = pace.isOver
+        ? const Color(0xFFFF6B6B)
+        : pace.onPace
+        ? AppColors.primary
+        : AppColors.categories['subscriptions']!.color;
+    final colored = look == WidgetLook.color;
+    final ink = colored ? AppColors.onFill(tone) : AppColors.ink;
+    final soft = colored ? ink.withValues(alpha: 0.84) : _softOf(look);
+    final tag = pace.isOver
+        ? 'Over budget'
+        : pace.onPace
+        ? 'On pace'
+        : 'Over pace';
+    final pill = !pace.isOver && pace.onPace
+        ? AppColors.accent
+        : colored
+        ? Colors.white
+        : tone;
+    final small = AppTextStyles.labelStrong.copyWith(
+      color: soft,
+      fontWeight: FontWeight.w600,
+    );
+
+    return _Block(
+      color: colored ? tone : _cardOf(look),
+      width: double.infinity,
+      height: 146,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${pace.isOver ? 'Over' : 'Left'} for ${DateFormat.MMMM().format(DateTime.now())}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: small,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: pill,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  tag,
+                  style: AppTextStyles.labelStrong.copyWith(
+                    color: AppColors.onBlock,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              _usd.format(pace.left.abs()),
+              style: AppTextStyles.moneyDisplay(size: 38, color: ink),
+            ),
+          ),
+          _Bar(
+            value: pace.spentFraction,
+            fill: colored
+                ? ink
+                : pace.onPace
+                ? AppColors.primaryInk
+                : tone,
+            track: colored
+                ? AppColors.ground.withValues(alpha: 0.28)
+                : Colors.white.withValues(alpha: 0.16),
+          ),
+          Text(
+            '${_usd.format(pace.spent)} of ${_usd.format(pace.budget)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: small,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddPreview extends StatelessWidget {
+  final WidgetLook look;
+  const _AddPreview({required this.look});
+
+  @override
+  Widget build(BuildContext context) {
+    final colored = look == WidgetLook.color;
+    return _Block(
+      color: colored ? AppColors.accent : _cardOf(look),
+      width: 146,
+      height: 146,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: colored ? AppColors.onAccent : AppColors.accent,
+              borderRadius: BorderRadius.circular(15),
+            ),
+            child: Icon(
+              Icons.add_rounded,
+              size: 28,
+              color: colored ? AppColors.accent : AppColors.onAccent,
+            ),
+          ),
+          Text(
+            'Add\nexpense',
+            style: AppTextStyles.titleL.copyWith(
+              color: colored ? AppColors.onAccent : AppColors.ink,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              height: 1.15,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GoalPreview extends StatelessWidget {
+  final WidgetLook look;
+  final Goal goal;
+  const _GoalPreview({required this.look, required this.goal});
+
+  @override
+  Widget build(BuildContext context) {
+    final colored = look == WidgetLook.color;
+    final ink = colored ? AppColors.onFill(goal.colorValue) : AppColors.ink;
+    final accent = colored ? ink : AppColors.inkOn(goal.colorValue);
+    return _Block(
+      color: colored ? goal.colorValue : _cardOf(look),
+      width: 146,
+      height: 146,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(type.icon, color: AppColors.primary, size: 18),
-              ),
-              const SizedBox(width: 12),
+              Icon(goal.iconData, size: 24, color: accent),
+              const Spacer(),
               Text(
-                type.label,
-                style: AppTextStyles.bodyStrong.copyWith(color: AppColors.ink),
+                '${goal.pct}%',
+                style: AppTextStyles.moneyDisplay(size: 24, color: ink),
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          _WidgetPreview(appearance: appearance, type: type),
-          const SizedBox(height: 16),
-
-          const _FieldLabel('Background'),
-          const SizedBox(height: 8),
-          _Segmented<WidgetBgStyle>(
-            value: appearance.bg,
-            options: const {
-              WidgetBgStyle.transparent: 'Transparent',
-              WidgetBgStyle.solid: 'Solid',
-            },
-            onChanged: (v) => onChanged(appearance.copyWith(bg: v)),
+          const Spacer(),
+          Text(
+            goal.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.titleS.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w800,
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 6),
+          _Bar(
+            value: goal.progress,
+            fill: accent,
+            track: ink.withValues(alpha: 0.18),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            goalLeftLabel(goal),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTextStyles.labelStrong.copyWith(
+              color: colored ? ink.withValues(alpha: 0.88) : _softOf(look),
+              fontSize: 12,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-          const _FieldLabel('Opacity'),
-          Opacity(
-            opacity: transparent ? 0.4 : 1,
-            child: Row(
+class _LatestPreview extends StatelessWidget {
+  final WidgetLook look;
+  final List<RecentTransaction> rows;
+  const _LatestPreview({required this.look, required this.rows});
+
+  @override
+  Widget build(BuildContext context) {
+    final colored = look == WidgetLook.color;
+    final ink = colored ? Colors.white : AppColors.ink;
+    final soft = colored ? Colors.white.withValues(alpha: 0.86) : _softOf(look);
+    final money = NumberFormat.simpleCurrency(locale: 'en_US');
+    return _Block(
+      color: colored ? AppColors.primary : _cardOf(look),
+      width: double.infinity,
+      height: 146,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(
+            rows.isEmpty ? 'Nothing here yet' : 'Latest',
+            style: AppTextStyles.titleS.copyWith(
+              color: ink,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (rows.isEmpty)
+            Text(
+              'Your latest expenses show up here.',
+              style: AppTextStyles.body.copyWith(color: soft),
+            ),
+          for (final t in rows)
+            Row(
               children: [
+                CategoryAvatar(
+                  categoryKey: t.category.key,
+                  abbr: t.category.abbr,
+                  color: t.category.colorValue,
+                  bgTint: t.category.bgTintValue,
+                  size: 34,
+                  radius: 11,
+                ),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: SliderTheme(
-                    data: SliderThemeData(
-                      activeTrackColor: AppColors.primary,
-                      inactiveTrackColor: AppColors.inkFaint,
-                      thumbColor: AppColors.primary,
-                      overlayColor: AppColors.primary.withValues(alpha: 0.12),
-                      trackHeight: 4,
-                    ),
-                    child: Slider(
-                      value: appearance.opacity.toDouble(),
-                      min: 0,
-                      max: 100,
-                      divisions: 20,
-                      onChanged: transparent
-                          ? null
-                          : (v) => onChanged(
-                              appearance.copyWith(opacity: v.round()),
-                            ),
+                  child: Text(
+                    (t.note ?? '').trim().isEmpty
+                        ? t.category.label
+                        : t.note!.trim(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTextStyles.bodyStrong.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                SizedBox(
-                  width: 40,
-                  child: Text(
-                    '${appearance.opacity}%',
-                    textAlign: TextAlign.end,
-                    style: AppTextStyles.labelStrong.copyWith(
-                      color: AppColors.inkMid,
-                    ),
+                const SizedBox(width: 8),
+                Text(
+                  '${t.amount >= 0 ? '+' : '−'}${money.format(t.amount.abs())}',
+                  style: AppTextStyles.bodyStrong.copyWith(
+                    color: t.amount < 0
+                        ? ink
+                        : colored
+                        ? AppColors.accent
+                        : AppColors.success,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 12),
-
-          const _FieldLabel('Color'),
-          const SizedBox(height: 8),
-          _Segmented<WidgetColorMode>(
-            value: appearance.color,
-            options: const {
-              WidgetColorMode.dark: 'Dark',
-              WidgetColorMode.light: 'Light',
-              WidgetColorMode.matchPhone: 'Match phone',
-            },
-            onChanged: (v) => onChanged(appearance.copyWith(color: v)),
-          ),
         ],
-      ),
-    );
-  }
-}
-
-/// A faithful-enough preview of the widget background over a wallpaper-like
-/// strip, so transparency and color read at a glance.
-class _WidgetPreview extends StatelessWidget {
-  final WidgetAppearance appearance;
-  final WidgetType type;
-
-  const _WidgetPreview({required this.appearance, required this.type});
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _isDark(context, appearance.color);
-    final base = dark ? const Color(0xFF0B0E16) : const Color(0xFFFFFFFF);
-    final alpha = appearance.bg == WidgetBgStyle.transparent
-        ? 0.0
-        : appearance.opacity / 100;
-    final fill = base.withValues(alpha: alpha);
-    final ink = dark ? const Color(0xFFF2F5FC) : const Color(0xFF0C1530);
-    final muted = dark ? const Color(0xFF8A93AD) : const Color(0xFF7A8AAA);
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: Stack(
-        children: [
-          // Faux wallpaper so transparency is visible.
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF334155), Color(0xFF0F172A)],
-                ),
-              ),
-            ),
-          ),
-          Container(
-            height: 78,
-            width: double.infinity,
-            margin: const EdgeInsets.all(10),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: fill,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  type.label,
-                  style: AppTextStyles.labelStrong.copyWith(color: ink),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Preview',
-                  style: AppTextStyles.muted.copyWith(color: muted),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  bool _isDark(BuildContext context, WidgetColorMode mode) => switch (mode) {
-    WidgetColorMode.dark => true,
-    WidgetColorMode.light => false,
-    WidgetColorMode.matchPhone =>
-      MediaQuery.platformBrightnessOf(context) == Brightness.dark,
-  };
-}
-
-class _Segmented<T> extends StatelessWidget {
-  final T value;
-  final Map<T, String> options;
-  final ValueChanged<T> onChanged;
-
-  const _Segmented({
-    required this.value,
-    required this.options,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceAlt,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          for (final entry in options.entries)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  if (entry.key != value) {
-                    HapticFeedback.selectionClick();
-                    onChanged(entry.key);
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
-                  decoration: BoxDecoration(
-                    color: entry.key == value
-                        ? AppColors.primary
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    entry.value,
-                    style: AppTextStyles.label.copyWith(
-                      color: entry.key == value
-                          ? Colors.white
-                          : AppColors.inkMid,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FieldLabel extends StatelessWidget {
-  final String text;
-  const _FieldLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: AppTextStyles.muted.copyWith(
-        fontSize: 11.5,
-        color: AppColors.inkMid,
-        letterSpacing: 0.2,
       ),
     );
   }

@@ -1,119 +1,146 @@
+import 'package:flutter/material.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:intl/intl.dart';
 
 import '../../features/dashboard/application/dashboard_controller.dart';
-import '../../features/dashboard/domain/dashboard_summary.dart';
 import '../../features/dashboard/domain/recent_transaction.dart';
+import '../../features/goals/domain/goal.dart';
+import '../../features/settings/domain/widget_appearance.dart';
+import '../widgets/category_avatar.dart';
 
-/// Pushes the latest dashboard snapshot to the Android home-screen widgets.
+/// Pushes the latest app data to the Android home-screen widgets.
 ///
 /// Data is written to the `home_widget` shared-preferences bucket as plain
 /// strings/bools (numbers go out as strings so the Kotlin side never has to
-/// guess int-vs-long over the platform channel), then each AppWidget provider
-/// is asked to redraw. Whatever was last written survives in SharedPreferences,
-/// so the widgets keep rendering current values even when the app isn't running.
+/// guess int-vs-long over the platform channel), then the matching AppWidget
+/// providers are asked to redraw. Whatever was last written survives in
+/// SharedPreferences, so the widgets keep rendering when the app isn't running.
+///
+/// Dates and budget figures go out raw: the widgets work out "Yesterday",
+/// days left and pace themselves, so those stay right without the app.
 class HomeWidgetService {
   HomeWidgetService._();
 
-  // Must match the Kotlin AppWidgetProvider class simple names.
-  static const _quickAddProvider = 'QuickAddWidgetProvider';
-  static const _recentProvider = 'RecentTxWidgetProvider';
-  static const _budgetProvider = 'BudgetWidgetProvider';
+  /// Most transaction rows a tall Latest widget can show.
+  static const maxRows = 4;
 
-  /// Number of transaction rows the recent widget renders (fixed layout).
-  static const _maxRows = 3;
-
-  /// Serialize [state] into widget data and redraw all widgets.
+  /// Send the budget and latest transactions, and redraw those widgets.
   static Future<void> sync(DashboardState state) async {
-    await _writeBudget(state.summary.budget);
-    await _writeRecent(state.recentTransactions);
-    await _updateAll();
+    await _write(dashboardWidgetData(state));
+    await _redraw(const [
+      WidgetType.budget,
+      WidgetType.recent,
+      WidgetType.quickAdd,
+    ]);
   }
 
-  /// Wipe widget data to its empty state (call on logout).
+  /// Send the goal to show, and redraw the goal widget.
+  static Future<void> syncGoals(List<Goal> goals) async {
+    await _write(goalWidgetData(goals));
+    await _redraw(const [WidgetType.goal]);
+  }
+
+  /// Wipe widget data to its signed-out state (call on logout).
   static Future<void> clear() async {
-    await HomeWidget.saveWidgetData<bool>('budget_is_set', false);
-    await HomeWidget.saveWidgetData<String>('budget_pct', '0');
-    await HomeWidget.saveWidgetData<String>('budget_spent', '');
-    await HomeWidget.saveWidgetData<String>('budget_amount', '');
-    await HomeWidget.saveWidgetData<String>('tx_count', '0');
-    await _updateAll();
+    await _write({
+      'signed_in': false,
+      'budget_is_set': false,
+      'budget_amount': '',
+      'budget_spent': '',
+      'budget_month': '',
+      'tx_count': '0',
+      for (var i = 0; i < maxRows; i++) ..._emptyRow(i),
+      ...goalWidgetData(const []),
+    });
+    await _redraw(WidgetType.values);
   }
 
-  static Future<void> _writeBudget(BudgetInfo b) async {
-    final money = NumberFormat.simpleCurrency(
-      locale: 'en_US',
-      decimalDigits: 0,
-    );
-    await HomeWidget.saveWidgetData<bool>('budget_is_set', b.isSet);
-    await HomeWidget.saveWidgetData<String>(
-      'budget_pct',
-      b.pct.clamp(0, 100).toString(),
-    );
-    await HomeWidget.saveWidgetData<String>(
-      'budget_spent',
-      money.format(b.spent),
-    );
-    await HomeWidget.saveWidgetData<String>(
-      'budget_amount',
-      money.format(b.amount),
-    );
-  }
-
-  static Future<void> _writeRecent(List<RecentTransaction> txs) async {
-    final money = NumberFormat.simpleCurrency(locale: 'en_US');
-    final count = txs.length < _maxRows ? txs.length : _maxRows;
-    await HomeWidget.saveWidgetData<String>('tx_count', count.toString());
-
-    for (var i = 0; i < _maxRows; i++) {
-      if (i < count) {
-        final t = txs[i];
-        final isIncome = t.amount >= 0;
-        final amount = '${isIncome ? '+' : '-'}${money.format(t.amount.abs())}';
-        await HomeWidget.saveWidgetData<String>(
-          'tx${i}_label',
-          t.category.label,
-        );
-        await HomeWidget.saveWidgetData<String>('tx${i}_note', t.note ?? '');
-        await HomeWidget.saveWidgetData<String>('tx${i}_amount', amount);
-        await HomeWidget.saveWidgetData<bool>('tx${i}_income', isIncome);
-        await HomeWidget.saveWidgetData<String>('tx${i}_abbr', t.category.abbr);
-        await HomeWidget.saveWidgetData<String>(
-          'tx${i}_color',
-          t.category.color,
-        );
-        await HomeWidget.saveWidgetData<String>(
-          'tx${i}_date',
-          _relativeDate(t.occurredAt),
-        );
-      } else {
-        // Clear stale rows so a deleted/older transaction doesn't linger.
-        await HomeWidget.saveWidgetData<String>('tx${i}_label', '');
-        await HomeWidget.saveWidgetData<String>('tx${i}_note', '');
-        await HomeWidget.saveWidgetData<String>('tx${i}_amount', '');
-        await HomeWidget.saveWidgetData<String>('tx${i}_abbr', '');
-        await HomeWidget.saveWidgetData<String>('tx${i}_date', '');
+  static Future<void> _write(Map<String, Object> data) async {
+    for (final e in data.entries) {
+      switch (e.value) {
+        case final bool v:
+          await HomeWidget.saveWidgetData<bool>(e.key, v);
+        default:
+          await HomeWidget.saveWidgetData<String>(e.key, e.value.toString());
       }
     }
   }
 
-  static Future<void> _updateAll() async {
-    await Future.wait([
-      HomeWidget.updateWidget(androidName: _quickAddProvider),
-      HomeWidget.updateWidget(androidName: _recentProvider),
-      HomeWidget.updateWidget(androidName: _budgetProvider),
-    ]);
-  }
-
-  /// Mirrors the relative-date format used by the in-app Recent activity card.
-  static String _relativeDate(DateTime d) {
-    final now = DateTime.now();
-    final day = DateTime(d.year, d.month, d.day);
-    final today = DateTime(now.year, now.month, now.day);
-    final diff = today.difference(day).inDays;
-    if (diff == 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    if (diff > 1 && diff < 7) return '$diff days ago';
-    return DateFormat('MMM d').format(d);
-  }
+  static Future<void> _redraw(List<WidgetType> types) => Future.wait([
+    for (final t in types) HomeWidget.updateWidget(androidName: t.providerName),
+  ]);
 }
+
+/// The keys the Budget and Latest widgets read.
+@visibleForTesting
+Map<String, Object> dashboardWidgetData(DashboardState state) {
+  final budget = state.summary.budget;
+  final rows = state.recentTransactions
+      .take(HomeWidgetService.maxRows)
+      .toList();
+  return {
+    'signed_in': true,
+    'budget_is_set': budget.isSet,
+    'budget_amount': budget.amount.toStringAsFixed(2),
+    'budget_spent': budget.spent.toStringAsFixed(2),
+    'budget_month': state.month,
+    'tx_count': '${rows.length}',
+    for (var i = 0; i < HomeWidgetService.maxRows; i++)
+      // Empty rows are cleared so a deleted transaction doesn't linger.
+      ...(i < rows.length ? _row(i, rows[i]) : _emptyRow(i)),
+  };
+}
+
+/// The keys the Goal widget reads: the goal furthest from done, as on Home.
+@visibleForTesting
+Map<String, Object> goalWidgetData(List<Goal> goals) {
+  final goal = widgetGoal(goals);
+  if (goal == null) {
+    return const {
+      'goal_name': '',
+      'goal_pct': '0',
+      'goal_left': '',
+      'goal_color': '',
+      'goal_icon': '',
+    };
+  }
+  return {
+    'goal_name': goal.name,
+    'goal_pct': '${goal.pct}',
+    'goal_left': goalLeftLabel(goal),
+    'goal_color': _hex(goal.colorValue),
+    'goal_icon': '${goal.iconData.codePoint}',
+  };
+}
+
+/// Which goal the widget shows, or null when there are none.
+Goal? widgetGoal(List<Goal> goals) => goals.isEmpty
+    ? null
+    : goals.reduce((a, b) => b.progress < a.progress ? b : a);
+
+String goalLeftLabel(Goal goal) => goal.isComplete
+    ? 'Goal reached'
+    : '${NumberFormat.simpleCurrency(locale: 'en_US', decimalDigits: 0).format(goal.remaining)} to go';
+
+Map<String, Object> _row(int i, RecentTransaction t) {
+  final income = t.amount >= 0;
+  final money = NumberFormat.simpleCurrency(locale: 'en_US');
+  return {
+    'tx${i}_label': t.category.label,
+    'tx${i}_note': t.note ?? '',
+    'tx${i}_amount': '${income ? '+' : '−'}${money.format(t.amount.abs())}',
+    'tx${i}_income': income,
+    'tx${i}_abbr': t.category.abbr,
+    'tx${i}_color': _hex(t.category.colorValue),
+    'tx${i}_icon': '${kCategoryIcons[t.category.key]?.codePoint ?? ''}',
+    'tx${i}_date': DateFormat('yyyy-MM-dd', 'en_US').format(t.occurredAt),
+  };
+}
+
+Map<String, Object> _emptyRow(int i) => {
+  for (final k in const ['label', 'note', 'amount', 'abbr', 'icon', 'date'])
+    'tx${i}_$k': '',
+};
+
+String _hex(Color c) =>
+    '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';

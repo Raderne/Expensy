@@ -221,7 +221,7 @@ class ProfileSettingsList extends ConsumerWidget {
             SettingsRow(
               icon: Icons.widgets_outlined,
               label: 'Home screen widgets',
-              value: 'Background, opacity, text color',
+              value: 'Color, Dark or See-through',
               onTap: () => context.push('/profile/widget-appearance'),
               route: '/profile/widget-appearance',
             ),

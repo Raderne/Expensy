@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Redraws every 6 hours so days left and pace follow the calendar. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="110dp"
-    android:minHeight="70dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
-    android:initialLayout="@layout/widget_quick_add"
-    android:previewImage="@mipmap/ic_launcher"
-    android:updatePeriodMillis="0" />
+    android:description="@string/widget_add_about"
+    android:initialLayout="@layout/widget_block"
+    android:previewImage="@drawable/widget_preview_add"
+    android:updatePeriodMillis="21600000" />

@@ -1,108 +1,124 @@
 package com.relmarzouki.expensy
 
-import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.Color
-import android.net.Uri
-import android.view.View
-import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
-import es.antonborri.home_widget.HomeWidgetProvider
+import java.text.ParseException
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import kotlin.math.min
+import kotlin.math.roundToInt
 
-/// Recent-transactions widget: up to 3 fixed rows (category chip, label/note,
-/// signed amount, relative date). Tapping opens the transactions list
-/// (expensy://transactions).
-///
-/// Uses fixed rows rather than a collection (RemoteViewsService) for simplicity;
-/// switch to a collection widget if a dynamic-length list is ever needed.
-class RecentTxWidgetProvider : HomeWidgetProvider() {
+/// The latest transactions as Activity rows: solid category tile, note,
+/// category and day, signed amount. Shows as many as fit. Opens Activity.
+class RecentTxWidgetProvider : BlockWidgetProvider("recent", WidgetLook.DARK) {
 
-    private val rowIds = intArrayOf(R.id.tx_row_0, R.id.tx_row_1, R.id.tx_row_2)
-    private val chipIds = intArrayOf(R.id.tx0_chip, R.id.tx1_chip, R.id.tx2_chip)
-    private val labelIds = intArrayOf(R.id.tx0_label, R.id.tx1_label, R.id.tx2_label)
-    private val noteIds = intArrayOf(R.id.tx0_note, R.id.tx1_note, R.id.tx2_note)
-    private val amountIds = intArrayOf(R.id.tx0_amount, R.id.tx1_amount, R.id.tx2_amount)
-    private val dateIds = intArrayOf(R.id.tx0_date, R.id.tx1_date, R.id.tx2_date)
+    private class Row(
+        val title: String,
+        val sub: String,
+        val amount: String,
+        val income: Boolean,
+        val color: Int,
+        val glyph: Int?,
+        val abbr: String,
+    )
 
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray,
-        widgetData: SharedPreferences,
-    ) {
-        val successColor = context.getColor(R.color.widget_success)
-
-        appWidgetIds.forEach { id ->
-            val views = RemoteViews(context.packageName, R.layout.widget_recent_tx)
-
-            val isDark = WidgetStyle.applyBackground(
-                context, appWidgetManager, id, views, "recent", widgetData,
+    override fun face(data: SharedPreferences, look: WidgetLook): WidgetFace {
+        if (!signedIn(data)) {
+            return emptyFace(
+                "Sign in to Expensy", "Your activity shows up here.", "Open",
+                "expensy://home", look,
             )
-            val inkColor = WidgetStyle.inkColor(context, isDark)
-            val mutedColor = WidgetStyle.mutedColor(context, isDark)
-
-            views.setTextColor(R.id.recent_title, inkColor)
-            views.setTextColor(R.id.tx_empty, mutedColor)
-
-            val count = widgetData.getString("tx_count", "0")?.toIntOrNull() ?: 0
-
-            views.setViewVisibility(
-                R.id.tx_empty,
-                if (count == 0) View.VISIBLE else View.GONE,
+        }
+        val count = data.getString("tx_count", "0")?.toIntOrNull() ?: 0
+        if (count == 0) {
+            return emptyFace(
+                "Nothing here yet", "Your latest expenses show up here.", "Add one",
+                "expensy://add", look,
             )
+        }
+        val rows = (0 until count).map { row(data, it) }
 
-            for (i in 0 until 3) {
-                if (i < count) {
-                    views.setViewVisibility(rowIds[i], View.VISIBLE)
+        return WidgetFace(
+            "Latest. " + rows.joinToString(". ") { "${it.title}, ${it.amount}, ${it.sub}" },
+            "expensy://transactions",
+        ) {
+            val colored = look == WidgetLook.COLOR
+            val ink = if (colored) Color.WHITE else Palette.ink
+            val soft = if (colored) Palette.alpha(Color.WHITE, 0.86f) else look.soft
+            block(if (colored) Palette.violet else look.card)
 
-                    val abbr = widgetData.getString("tx${i}_abbr", "") ?: ""
-                    val label = widgetData.getString("tx${i}_label", "") ?: ""
-                    val note = widgetData.getString("tx${i}_note", "") ?: ""
-                    val amount = widgetData.getString("tx${i}_amount", "") ?: ""
-                    val date = widgetData.getString("tx${i}_date", "") ?: ""
-                    val isIncome = widgetData.getBoolean("tx${i}_income", false)
-                    val chipColor = parseColorOrNull(
-                        widgetData.getString("tx${i}_color", null),
-                    ) ?: inkColor
+            val pad = min(18f, h * 0.12f)
+            val header = h >= 118f
+            val top = if (header) pad + 26f else pad
+            if (header) text("Latest", pad, pad + 10f, 15f, 800, ink)
 
-                    views.setTextViewText(chipIds[i], abbr)
-                    views.setTextColor(chipIds[i], chipColor)
-                    views.setTextViewText(labelIds[i], label)
-                    views.setTextColor(labelIds[i], inkColor)
-                    views.setTextViewText(amountIds[i], amount)
-                    views.setTextColor(amountIds[i], if (isIncome) successColor else inkColor)
-                    views.setTextViewText(dateIds[i], date)
-                    views.setTextColor(dateIds[i], mutedColor)
-
-                    if (note.isEmpty()) {
-                        views.setViewVisibility(noteIds[i], View.GONE)
-                    } else {
-                        views.setViewVisibility(noteIds[i], View.VISIBLE)
-                        views.setTextViewText(noteIds[i], note)
-                        views.setTextColor(noteIds[i], mutedColor)
-                    }
+            val space = h - top - pad
+            val shown = (space / 44f).toInt().coerceIn(1, rows.size)
+            // Spread the rows out, but not so far they stop reading as a list.
+            val step = min(space / shown, 60f)
+            val tile = min(40f, step - 6f)
+            for (i in 0 until shown) {
+                val r = rows[i]
+                val cy = top + step * i + step / 2
+                block(r.color, pad, cy - tile / 2, tile, tile, tile * 0.32f)
+                val on = Palette.onFill(r.color)
+                if (r.glyph != null) {
+                    icon(r.glyph, pad + tile / 2, cy, tile * 0.5f, on)
                 } else {
-                    views.setViewVisibility(rowIds[i], View.GONE)
+                    val abbrWidth = measure(r.abbr, 13f, 800)
+                    text(r.abbr, pad + (tile - abbrWidth) / 2, cy, 13f, 800, on)
                 }
+                val amountInk =
+                    if (!r.income) ink else if (colored) Palette.lime else Palette.green
+                val amountWidth = text(
+                    r.amount, w - pad, cy, 15f, 800, amountInk, w * 0.4f, 11f, alignEnd = true,
+                )
+                val x = pad + tile + 12f
+                val room = w - pad - amountWidth - 10f - x
+                text(r.title, x, cy - 9f, 14f, 700, ink, room)
+                text(r.sub, x, cy + 9f, 12f, 600, soft, room)
             }
-
-            val pendingIntent = HomeWidgetLaunchIntent.getActivity(
-                context,
-                MainActivity::class.java,
-                Uri.parse("expensy://transactions"),
-            )
-            views.setOnClickPendingIntent(R.id.recent_root, pendingIntent)
-            appWidgetManager.updateAppWidget(id, views)
         }
     }
 
-    private fun parseColorOrNull(hex: String?): Int? {
-        if (hex.isNullOrBlank()) return null
-        return try {
-            Color.parseColor(hex)
-        } catch (_: IllegalArgumentException) {
+    private fun row(data: SharedPreferences, i: Int): Row {
+        fun s(key: String) = data.getString("tx${i}_$key", "") ?: ""
+        val label = s("label")
+        val note = s("note").trim()
+        val day = relativeDay(s("date"))
+        return Row(
+            title = note.ifEmpty { label },
+            sub = if (note.isEmpty()) day else "$label · $day",
+            amount = s("amount"),
+            income = data.getBoolean("tx${i}_income", false),
+            color = Palette.parse(s("color"), Palette.violet),
+            glyph = s("icon").toIntOrNull(),
+            abbr = s("abbr"),
+        )
+    }
+
+    /// "2026-12-05" becomes Today, Yesterday, 3 days ago or Dec 5, read against
+    /// today's date. Text saved by older versions passes through unchanged.
+    private fun relativeDay(raw: String): String {
+        val date = try {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(raw)
+        } catch (_: ParseException) {
             null
+        } ?: return raw
+        val today = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        // Rounded: a daylight-saving switch makes a day 23 or 25 hours long.
+        val days = ((today.timeInMillis - date.time) / 86_400_000.0).roundToInt()
+        return when (days) {
+            0 -> "Today"
+            1 -> "Yesterday"
+            in 2..6 -> "$days days ago"
+            else -> SimpleDateFormat("MMM d", Locale.US).format(date)
         }
     }
 }

@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_quick_add_title">Quick add</string>
-    <string name="widget_quick_add_button">+  Add expense</string>
+    <string name="app_widget_loading">Expensy widget</string>
 
-    <string name="widget_recent_title">Recent activity</string>
-    <string name="widget_recent_empty">No transactions yet</string>
-
-    <string name="widget_budget_title">Monthly Budget</string>
-    <string name="widget_budget_not_set">Not set</string>
-    <string name="widget_budget_hint">Set a budget to track your spending</string>
+    <string name="widget_budget_name">Budget</string>
+    <string name="widget_budget_about">What you can still spend this month, per day.</string>
+    <string name="widget_add_name">Add expense</string>
+    <string name="widget_add_about">One tap to log an expense.</string>
+    <string name="widget_latest_name">Latest</string>
+    <string name="widget_latest_about">Your most recent activity.</string>
+    <string name="widget_goal_name">Goal</string>
+    <string name="widget_goal_about">Progress on the goal that needs the most attention.</string>
 </resources>

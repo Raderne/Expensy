@@ -2,23 +2,22 @@ import 'package:home_widget/home_widget.dart';
 
 import '../../features/settings/domain/widget_appearance.dart';
 
-/// Pushes per-widget appearance settings to the Android home-screen widgets.
+/// Pushes each widget's look to the Android home screen.
 ///
-/// Writes the same `wcfg_<prefix>_*` keys the Kotlin providers read, then asks
-/// the affected provider to redraw. Values go out as strings to match the rest
-/// of the home_widget bridge (the Kotlin side never has to guess int-vs-long).
+/// Writes the `wcfg_<prefix>_look` key the Kotlin providers read, then asks
+/// the affected provider to redraw.
 class WidgetAppearanceService {
   WidgetAppearanceService._();
 
-  /// Write one widget type's config and redraw it.
-  static Future<void> apply(WidgetType type, WidgetAppearance a) async {
-    await _write(type, a);
+  /// Write one widget's look and redraw it.
+  static Future<void> apply(WidgetType type, WidgetLook look) async {
+    await _write(type, look);
     await HomeWidget.updateWidget(androidName: type.providerName);
   }
 
-  /// Write every widget type's config and redraw all of them. Use on launch so
-  /// the widgets reflect saved settings even after a reinstall/clear.
-  static Future<void> applyAll(Map<WidgetType, WidgetAppearance> all) async {
+  /// Write every widget's look and redraw all of them. Use on launch so the
+  /// widgets reflect saved settings even after a reinstall/clear.
+  static Future<void> applyAll(Map<WidgetType, WidgetLook> all) async {
     for (final entry in all.entries) {
       await _write(entry.key, entry.value);
     }
@@ -28,13 +27,6 @@ class WidgetAppearanceService {
     ]);
   }
 
-  static Future<void> _write(WidgetType type, WidgetAppearance a) async {
-    final p = type.prefix;
-    await HomeWidget.saveWidgetData<String>('wcfg_${p}_bg', a.bg.wire);
-    await HomeWidget.saveWidgetData<String>(
-      'wcfg_${p}_opacity',
-      a.opacity.clamp(0, 100).toString(),
-    );
-    await HomeWidget.saveWidgetData<String>('wcfg_${p}_color', a.color.wire);
-  }
+  static Future<void> _write(WidgetType type, WidgetLook look) =>
+      HomeWidget.saveWidgetData<String>('wcfg_${type.prefix}_look', look.name);
 }

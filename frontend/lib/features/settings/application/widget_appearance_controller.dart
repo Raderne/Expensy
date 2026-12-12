@@ -4,32 +4,28 @@ import '../../../core/widgets_home/widget_appearance_service.dart';
 import '../data/settings_store.dart';
 import '../domain/widget_appearance.dart';
 
-/// Holds per-widget appearance config, seeded synchronously from storage.
+/// Holds each widget's look, seeded synchronously from storage.
 /// Every change is persisted and pushed to the matching Android widget.
 final widgetAppearanceProvider =
-    NotifierProvider<
-      WidgetAppearanceController,
-      Map<WidgetType, WidgetAppearance>
-    >(WidgetAppearanceController.new);
+    NotifierProvider<WidgetAppearanceController, Map<WidgetType, WidgetLook>>(
+      WidgetAppearanceController.new,
+    );
 
-class WidgetAppearanceController
-    extends Notifier<Map<WidgetType, WidgetAppearance>> {
+class WidgetAppearanceController extends Notifier<Map<WidgetType, WidgetLook>> {
   String _key(WidgetType t) => 'widget_appearance_${t.name}';
 
   @override
-  Map<WidgetType, WidgetAppearance> build() {
+  Map<WidgetType, WidgetLook> build() {
     final store = ref.watch(settingsStoreProvider);
     return {
       for (final t in WidgetType.values)
-        t: WidgetAppearance.decode(store.getString(_key(t))),
+        t: WidgetLook.decode(store.getString(_key(t)), t),
     };
   }
 
-  Future<void> set(WidgetType type, WidgetAppearance appearance) async {
-    state = {...state, type: appearance};
-    await ref
-        .read(settingsStoreProvider)
-        .setString(_key(type), appearance.encode());
-    await WidgetAppearanceService.apply(type, appearance);
+  Future<void> set(WidgetType type, WidgetLook look) async {
+    state = {...state, type: look};
+    await ref.read(settingsStoreProvider).setString(_key(type), look.name);
+    await WidgetAppearanceService.apply(type, look);
   }
 }

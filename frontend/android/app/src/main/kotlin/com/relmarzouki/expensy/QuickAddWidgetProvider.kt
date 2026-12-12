@@ -1,37 +1,38 @@
 package com.relmarzouki.expensy
 
-import android.appwidget.AppWidgetManager
-import android.content.Context
 import android.content.SharedPreferences
-import android.net.Uri
-import android.widget.RemoteViews
-import es.antonborri.home_widget.HomeWidgetLaunchIntent
-import es.antonborri.home_widget.HomeWidgetProvider
+import kotlin.math.min
 
-/// Quick-add widget: a single button that deep-links into the app's add-expense
-/// modal (expensy://add). Holds no data of its own.
-class QuickAddWidgetProvider : HomeWidgetProvider() {
-    override fun onUpdate(
-        context: Context,
-        appWidgetManager: AppWidgetManager,
-        appWidgetIds: IntArray,
-        widgetData: SharedPreferences,
-    ) {
-        appWidgetIds.forEach { id ->
-            val views = RemoteViews(context.packageName, R.layout.widget_quick_add)
+/// The lime add button. Opens Add expense.
+class QuickAddWidgetProvider : BlockWidgetProvider("quick") {
 
-            val isDark = WidgetStyle.applyBackground(
-                context, appWidgetManager, id, views, "quick", widgetData,
-            )
-            views.setTextColor(R.id.quick_add_title, WidgetStyle.mutedColor(context, isDark))
+    override fun face(data: SharedPreferences, look: WidgetLook): WidgetFace =
+        WidgetFace("Add expense", "expensy://add") {
+            val colored = look == WidgetLook.COLOR
+            val ink = if (colored) Palette.ground else Palette.ink
+            val accent = if (colored) Palette.ground else Palette.lime
+            block(if (colored) Palette.lime else look.card)
 
-            val pendingIntent = HomeWidgetLaunchIntent.getActivity(
-                context,
-                MainActivity::class.java,
-                Uri.parse("expensy://add"),
-            )
-            views.setOnClickPendingIntent(R.id.quick_add_root, pendingIntent)
-            appWidgetManager.updateAppWidget(id, views)
+            if (w >= 110f && h >= 110f) {
+                val pad = min(18f, h * 0.13f)
+                val tile = min(48f, h * 0.34f)
+                block(accent, pad, pad, tile, tile, tile / 3)
+                plus(
+                    pad + tile / 2, pad + tile / 2, tile * 0.52f,
+                    if (colored) Palette.lime else Palette.ground,
+                )
+                text("Add", pad, h - pad - 34f, 20f, 800, ink, w - pad * 2, 13f)
+                text("expense", pad, h - pad - 11f, 20f, 800, ink, w - pad * 2, 13f)
+                return@WidgetFace
+            }
+
+            val label = measure("Expense", 15f, 800)
+            if (w >= label + 60f) {
+                val start = (w - label - 30f) / 2
+                plus(start + 11f, h / 2, 22f, accent)
+                text("Expense", start + 30f, h / 2, 15f, 800, ink)
+            } else {
+                plus(w / 2, h / 2, min(34f, min(w, h) * 0.5f), accent)
+            }
         }
-    }
 }

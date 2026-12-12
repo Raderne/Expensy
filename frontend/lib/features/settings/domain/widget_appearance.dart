@@ -1,112 +1,45 @@
-import 'package:flutter/material.dart';
-
-/// The three Android home-screen widgets, each configured independently.
+/// The Android home-screen widgets, each with its own look.
 enum WidgetType {
-  quickAdd,
-  recent,
-  budget;
+  budget('budget', 'BudgetWidgetProvider', 'Budget', '4×2 and smaller'),
+  quickAdd('quick', 'QuickAddWidgetProvider', 'Add expense', '2×2 to 1×1'),
+  goal('goal', 'GoalWidgetProvider', 'Goal', '2×2 and smaller'),
+  recent('recent', 'RecentTxWidgetProvider', 'Latest', '4×2 and up');
 
-  /// Key prefix shared with the Kotlin providers (e.g. `wcfg_quick_bg`).
-  String get prefix => switch (this) {
-    WidgetType.quickAdd => 'quick',
-    WidgetType.recent => 'recent',
-    WidgetType.budget => 'budget',
-  };
+  const WidgetType(this.prefix, this.providerName, this.label, this.sizes);
+
+  /// Key prefix shared with the Kotlin providers (e.g. `wcfg_quick_look`).
+  final String prefix;
 
   /// Kotlin AppWidgetProvider class simple name (for `updateWidget`).
-  String get providerName => switch (this) {
-    WidgetType.quickAdd => 'QuickAddWidgetProvider',
-    WidgetType.recent => 'RecentTxWidgetProvider',
-    WidgetType.budget => 'BudgetWidgetProvider',
-  };
+  final String providerName;
+  final String label;
+  final String sizes;
 
-  String get label => switch (this) {
-    WidgetType.quickAdd => 'Quick add',
-    WidgetType.recent => 'Recent transactions',
-    WidgetType.budget => 'Budget usage',
-  };
-
-  IconData get icon => switch (this) {
-    WidgetType.quickAdd => Icons.add_circle_outline_rounded,
-    WidgetType.recent => Icons.receipt_long_rounded,
-    WidgetType.budget => Icons.donut_large_rounded,
-  };
+  /// Latest is a list, so it starts on the dark card the app uses for lists;
+  /// the others start as color blocks. Must match the Kotlin defaults.
+  WidgetLook get defaultLook =>
+      this == WidgetType.recent ? WidgetLook.dark : WidgetLook.color;
 }
 
-/// Whether the widget background is see-through or a filled card.
-enum WidgetBgStyle {
-  transparent,
-  solid;
+/// How a widget is painted. The names are the values the Kotlin side reads.
+enum WidgetLook {
+  color('Color'),
+  dark('Dark'),
+  glass('See-through');
 
-  String get wire => name; // 'transparent' | 'solid'
-}
+  const WidgetLook(this.label);
+  final String label;
 
-/// The base color the widget background and text adapt to.
-enum WidgetColorMode {
-  dark,
-  light,
-  matchPhone;
-
-  /// Value written to the Kotlin side.
-  String get wire => switch (this) {
-    WidgetColorMode.dark => 'dark',
-    WidgetColorMode.light => 'light',
-    WidgetColorMode.matchPhone => 'match',
-  };
-
-  String get label => switch (this) {
-    WidgetColorMode.dark => 'Dark',
-    WidgetColorMode.light => 'Light',
-    WidgetColorMode.matchPhone => 'Match phone',
-  };
-}
-
-/// Per-widget appearance configuration.
-@immutable
-class WidgetAppearance {
-  const WidgetAppearance({
-    this.bg = WidgetBgStyle.solid,
-    this.opacity = 85,
-    this.color = WidgetColorMode.matchPhone,
-  });
-
-  /// Default for a freshly-added widget: match phone, solid, ~85% opacity.
-  static const defaults = WidgetAppearance();
-
-  final WidgetBgStyle bg;
-
-  /// Background opacity, 0–100. Ignored when [bg] is [WidgetBgStyle.transparent].
-  final int opacity;
-  final WidgetColorMode color;
-
-  WidgetAppearance copyWith({
-    WidgetBgStyle? bg,
-    int? opacity,
-    WidgetColorMode? color,
-  }) => WidgetAppearance(
-    bg: bg ?? this.bg,
-    opacity: opacity ?? this.opacity,
-    color: color ?? this.color,
-  );
-
-  /// Compact pipe-encoded form for persistence: `solid|85|match`.
-  String encode() => '${bg.name}|$opacity|${color.wire}';
-
-  static WidgetAppearance decode(String? raw) {
-    if (raw == null) return defaults;
-    final parts = raw.split('|');
-    if (parts.length != 3) return defaults;
-    return WidgetAppearance(
-      bg: WidgetBgStyle.values.firstWhere(
-        (s) => s.name == parts[0],
-        orElse: () => WidgetBgStyle.solid,
-      ),
-      opacity: int.tryParse(parts[1])?.clamp(0, 100) ?? 85,
-      color: switch (parts[2]) {
-        'dark' => WidgetColorMode.dark,
-        'light' => WidgetColorMode.light,
-        _ => WidgetColorMode.matchPhone,
-      },
-    );
+  /// Reads a saved look. Before 1.10 this was `background|opacity|color mode`;
+  /// a transparent background carries over as [glass], a chosen dark one as
+  /// [dark], and anything else takes the widget's default.
+  static WidgetLook decode(String? raw, WidgetType type) {
+    if (raw == null) return type.defaultLook;
+    for (final look in values) {
+      if (look.name == raw) return look;
+    }
+    if (raw.startsWith('transparent|')) return glass;
+    if (raw.endsWith('|dark')) return dark;
+    return type.defaultLook;
   }
 }
