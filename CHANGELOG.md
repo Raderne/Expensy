@@ -28,6 +28,21 @@ remain on the [GitHub releases page](https://github.com/Raderne/Expensy/releases
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-13
+
+Scan a receipt instead of typing the expense.
+
+### Added
+
+- **Scan receipt** and **From photos** on New expense: the amount, category, note and date are filled in for you to check. Works with French, Arabic and English receipts.
+- If a receipt shows more than one possible total, the app asks which one you paid.
+- Receipts in another currency are converted to dirhams at the day's rate.
+- Change the **date** of an expense, for something you paid yesterday or last week.
+
+### Fixed
+
+- The note is now cleared when you tap **Add Another** after saving an expense.
+
 ## [1.11.0] - 2026-12-12
 
 Amounts in dirhams, and bills priced in dollars, euros or other currencies.
