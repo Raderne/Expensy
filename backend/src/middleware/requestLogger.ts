@@ -20,6 +20,7 @@ const SENSITIVE_HEADER_KEYS = new Set(['authorization', 'cookie']);
 
 const redactBody = (body: unknown): unknown => {
   if (body === null || body === undefined) return body;
+  if (Buffer.isBuffer(body)) return `[${body.length} bytes]`;
   if (typeof body !== 'object' || Array.isArray(body)) return body;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(body as Record<string, unknown>)) {

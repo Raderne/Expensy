@@ -30,7 +30,6 @@ export type { InsightsReport };
 const spendingInsightsTask = defineAiTask<AiNarrative>('spendingInsights', {
   maxInputTokens: 9000,
   maxOutputTokens: 2048,
-  thinkingBudget: 0,
 });
 
 const DAYS_PER_MONTH = 365.25 / 12;

@@ -41,6 +41,13 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
       status,
       code: `PRISMA_${err.code}`,
     };
+  } else if ((err as { type?: string }).type === 'entity.too.large') {
+    problem = {
+      type: 'about:blank',
+      title: 'Too large to send',
+      status: 413,
+      code: 'PAYLOAD_TOO_LARGE',
+    };
   } else {
     logger.error({ err }, 'Unhandled error');
     problem = {

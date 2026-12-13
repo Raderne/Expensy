@@ -18,8 +18,10 @@ import '../../dashboard/domain/budget_pace.dart';
 import '../../dashboard/domain/recent_transaction.dart';
 import '../application/add_expense_controller.dart';
 import '../domain/amount_input.dart';
+import '../domain/receipt.dart';
 import 'widgets/amount_display.dart';
 import 'widgets/category_grid.dart';
+import 'widgets/receipt_views.dart';
 import 'widgets/split_sheet.dart';
 import 'widgets/success_popup.dart';
 
@@ -60,7 +62,25 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     }
   }
 
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: ref.read(addExpenseControllerProvider).date ?? now,
+      firstDate: DateTime(now.year - 2, now.month, now.day),
+      lastDate: now,
+    );
+    if (picked != null) {
+      ref.read(addExpenseControllerProvider.notifier).setDate(picked);
+    }
+  }
+
   void _dismiss() {
+    // Next time, open the form rather than a half-read photo.
+    final receipt = ref.read(addExpenseControllerProvider).receipt;
+    if (receipt is ReadingReceipt || receipt is ReceiptFailed) {
+      ref.read(addExpenseControllerProvider.notifier).dropReceipt();
+    }
     if (widget.embedded) {
       widget.onClose?.call();
       return;
@@ -124,8 +144,18 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     // What this expense does to the month, when a budget is set.
     String? impact;
     final budget = ref.watch(dashboardViewProvider).value?.summary.budget;
-    if (budget != null && budget.isSet) {
-      final pace = BudgetPace.of(budget, DateTime.now());
+    final now = DateTime.now();
+    final date = state.date ?? now;
+    final scan = state.scan;
+    if (scan != null && scan.isForeign && scan.amount == amount) {
+      impact =
+          '${formatIn(scan.originalAmount, scan.currency)} at today\'s rate. '
+          'Change it to what your bank took.';
+    } else if (budget != null &&
+        budget.isSet &&
+        date.year == now.year &&
+        date.month == now.month) {
+      final pace = BudgetPace.of(budget, now);
       final left = pace.left - amount;
       final money = moneyFormat();
       if (left < 0) {
@@ -168,21 +198,63 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       onTap: controller.save,
     );
 
+    final receipt = state.receipt;
     final form = _FormLayout(
-      header: header,
       amountDisplay: AmountDisplay(
         value: state.amount,
         category: selectedCategory,
         impact: impact,
+        date: state.date,
+        onPickDate: _pickDate,
+        autofocus: scan == null,
         onChanged: controller.setAmount,
       ),
+      receipt: receipt is ReceiptDone
+          ? ReceiptSummary(
+              receipt: receipt,
+              amount: amount,
+              onAmount: controller.pickTotal,
+              onRetake: controller.scanReceipt,
+            )
+          : amount <= 0
+          ? ReceiptButtons(
+              onScan: controller.scanReceipt,
+              onChoose: controller.chooseReceipt,
+            )
+          : null,
       categorySection: categorySection,
-      note: _NoteField(onChanged: controller.setNote),
+      categoryRead:
+          scan?.categoryId != null && scan?.categoryId == state.categoryId,
+      noteRead: state.note.isNotEmpty && scan?.note == state.note,
+      note: _NoteField(value: state.note, onChanged: controller.setNote),
       saveButton: saveButton,
     );
 
+    final page = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        const SizedBox(height: 4),
+        Expanded(
+          child: switch (receipt) {
+            ReadingReceipt(:final photo) => ReceiptReading(
+              photo: photo,
+              onCancel: controller.dropReceipt,
+            ),
+            ReceiptFailed(:final problem) => ReceiptProblemView(
+              problem: problem,
+              onTakeAgain: controller.scanReceipt,
+              onRetry: controller.retryReceipt,
+              onType: controller.dropReceipt,
+            ),
+            _ => form,
+          },
+        ),
+      ],
+    );
+
     if (widget.embedded) {
-      return ColoredBox(color: AppColors.background, child: form);
+      return ColoredBox(color: AppColors.background, child: page);
     }
 
     // The Scaffold shrinks the body above the phone keyboard, which is what
@@ -191,26 +263,34 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       value: AppSystemOverlays.background(context),
       child: Scaffold(
         backgroundColor: AppColors.background,
-        body: SafeArea(child: form),
+        body: SafeArea(child: page),
       ),
     );
   }
 }
 
-/// Header, then the scrolling form (amount, categories, note), then Save pinned
+/// The scrolling form (amount, receipt, categories, note), then Save pinned
 /// at the bottom — above the phone keyboard while it is open. Shared by the
 /// fullscreen modal and the shell's companion pane.
 class _FormLayout extends StatelessWidget {
-  final Widget header;
   final Widget amountDisplay;
+
+  /// The scan buttons, or what was read. Null once the user is typing.
+  final Widget? receipt;
   final Widget categorySection;
+
+  /// Whether these still hold what was read off the receipt.
+  final bool categoryRead;
+  final bool noteRead;
   final Widget note;
   final Widget saveButton;
 
   const _FormLayout({
-    required this.header,
     required this.amountDisplay,
+    required this.receipt,
     required this.categorySection,
+    required this.categoryRead,
+    required this.noteRead,
     required this.note,
     required this.saveButton,
   });
@@ -222,8 +302,6 @@ class _FormLayout extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        header,
-        const SizedBox(height: 4),
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.only(bottom: 8),
@@ -237,10 +315,26 @@ class _FormLayout extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const _SectionLabel(text: 'CATEGORY'),
+                      AnimatedSize(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        curve: Curves.easeOut,
+                        alignment: Alignment.topCenter,
+                        child: receipt == null
+                            ? const SizedBox(width: double.infinity)
+                            : Padding(
+                                padding: const EdgeInsets.only(bottom: 14),
+                                child: receipt,
+                              ),
+                      ),
+                      _SectionLabel(
+                        text: 'CATEGORY',
+                        fromReceipt: categoryRead,
+                      ),
                       categorySection,
                       const SizedBox(height: 12),
-                      const _SectionLabel(text: 'NOTE'),
+                      _SectionLabel(text: 'NOTE', fromReceipt: noteRead),
                       note,
                     ],
                   ),
@@ -405,19 +499,41 @@ class _SplitButton extends StatelessWidget {
 
 class _SectionLabel extends StatelessWidget {
   final String text;
-  const _SectionLabel({required this.text});
+  final bool fromReceipt;
+  const _SectionLabel({required this.text, required this.fromReceipt});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Text(
-        text,
-        style: AppTextStyles.muted.copyWith(
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.8,
-        ),
+      child: Row(
+        children: [
+          Text(
+            text,
+            style: AppTextStyles.muted.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.8,
+            ),
+          ),
+          if (fromReceipt) ...[
+            const SizedBox(width: 8),
+            const Icon(
+              Icons.document_scanner_outlined,
+              size: 13,
+              color: AppColors.accent,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'from receipt',
+              style: AppTextStyles.label.copyWith(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: AppColors.accent,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -425,14 +541,37 @@ class _SectionLabel extends StatelessWidget {
 
 // ─── Note input ──────────────────────────────────────────────────────────────
 
-class _NoteField extends StatelessWidget {
+class _NoteField extends StatefulWidget {
+  /// The stored note. The field follows it when it changes from outside: a
+  /// receipt fills it, "Add another" clears it.
+  final String value;
   final ValueChanged<String> onChanged;
-  const _NoteField({required this.onChanged});
+  const _NoteField({required this.value, required this.onChanged});
+
+  @override
+  State<_NoteField> createState() => _NoteFieldState();
+}
+
+class _NoteFieldState extends State<_NoteField> {
+  late final _text = TextEditingController(text: widget.value);
+
+  @override
+  void didUpdateWidget(_NoteField old) {
+    super.didUpdateWidget(old);
+    if (_text.text != widget.value) _text.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return TextField(
-      onChanged: onChanged,
+      controller: _text,
+      onChanged: widget.onChanged,
       maxLength: 140,
       maxLines: 1,
       textInputAction: TextInputAction.done,

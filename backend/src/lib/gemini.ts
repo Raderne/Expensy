@@ -24,12 +24,13 @@ interface GenerateStructuredArgs {
   maxInputTokens?: number;
   /** Caps the model's response length via `maxOutputTokens` (default: env). */
   maxOutputTokens?: number;
-  /**
-   * Thinking-token budget for 2.5+ "thinking" models. `0` disables reasoning so
-   * `maxOutputTokens` caps the actual answer (right for structured extraction).
-   * Only sent when defined — non-thinking models reject the field. Default: env.
-   */
-  thinkingBudget?: number;
+  /** Sent along with the prompt, for tasks that read a picture. */
+  image?: AiImage;
+}
+
+export interface AiImage {
+  mimeType: string;
+  data: Buffer;
 }
 
 // Cheap, dependency-free token estimate (~4 chars/token for English). Used only
@@ -56,7 +57,7 @@ export const generateStructured = async <T>({
   responseSchema,
   maxInputTokens = env.GEMINI_MAX_INPUT_TOKENS,
   maxOutputTokens = env.GEMINI_MAX_OUTPUT_TOKENS,
-  thinkingBudget = env.GEMINI_THINKING_BUDGET,
+  image,
 }: GenerateStructuredArgs): Promise<T> => {
   if (!env.GEMINI_API_KEY) {
     throw aiUnavailable('AI estimates are not configured');
@@ -69,21 +70,17 @@ export const generateStructured = async <T>({
     );
   }
 
-  const generationConfig: Record<string, unknown> = {
-    responseMimeType: 'application/json',
-    responseSchema,
-    temperature: 0.2,
-    maxOutputTokens,
+  const imagePart = image && {
+    inlineData: { mimeType: image.mimeType, data: image.data.toString('base64') },
   };
-  // Only attach for thinking-capable models; others reject `thinkingConfig`.
-  if (thinkingBudget !== undefined) {
-    generationConfig.thinkingConfig = { thinkingBudget };
-  }
-
   const url = `${API_BASE}/${env.GEMINI_MODEL}:generateContent?key=${env.GEMINI_API_KEY}`;
   const body = JSON.stringify({
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig,
+    contents: [{ role: 'user', parts: [...(imagePart ? [imagePart] : []), { text: prompt }] }],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema,
+      maxOutputTokens,
+    },
   });
 
   let res: Response | undefined;

@@ -98,11 +98,10 @@ Copy `backend/.env.example` to `backend/.env` and fill in the values below. Neve
 | `RESET_CODE_TTL_MIN`       | Password-reset OTP lifetime in minutes (default `15`)              |
 | `SMTP_HOST` / `SMTP_PORT`  | Mail server for reset codes — when unset, codes are logged instead |
 | `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` | SMTP credentials + sender address                 |
-| `GEMINI_API_KEY`           | Google Gemini key — powers the AI goal estimate and financial insights (optional; those features fall back or return 503 when unset) |
-| `GEMINI_MODEL`             | Gemini model id (default `gemini-2.0-flash`; use `gemini-2.5-flash`) |
+| `GEMINI_API_KEY`           | Google Gemini key — powers the AI goal estimate, financial insights and receipt scans (optional; those features fall back or return 503 when unset) |
+| `GEMINI_MODEL`             | Gemini model id (default `gemini-3.5-flash-lite`) |
 | `GEMINI_MAX_INPUT_TOKENS`  | Prompt-size guard (default `8000`)                                  |
 | `GEMINI_MAX_OUTPUT_TOKENS` | Response length cap (default `1024`)                                |
-| `GEMINI_THINKING_BUDGET`   | Thinking-token budget for 2.5+ models; `0` disables reasoning       |
 | `GOAL_ESTIMATE_TTL_HOURS`  | How long a goal estimate is cached before recompute (default `24`) |
 | `INSIGHTS_TTL_HOURS`       | How long a financial insights report is cached in memory (default `12`) |
 

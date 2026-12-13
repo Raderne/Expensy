@@ -14,6 +14,7 @@ import { incomeRouter } from './routes/income.js';
 import { goalsRouter } from './routes/goals.js';
 import { recurringExpensesRouter } from './routes/recurringExpenses.js';
 import { recurringOccurrencesRouter } from './routes/recurringOccurrences.js';
+import { receiptsRouter } from './routes/receipts.js';
 import { transactionsRouter } from './routes/transactions.js';
 
 export const createApp = (): Express => {
@@ -44,6 +45,7 @@ export const createApp = (): Express => {
   app.use(recurringOccurrencesRouter);
   app.use(categoriesRouter);
   app.use(transactionsRouter);
+  app.use(receiptsRouter);
   app.use(analyticsRouter);
 
   app.use(errorHandler);

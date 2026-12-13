@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/money.dart';
 import '../../../../core/models/category.dart';
@@ -22,12 +23,22 @@ class AmountDisplay extends StatefulWidget {
   /// One line under the amount, e.g. "Leaves $1,826.01 · about $70 a day".
   final String? impact;
 
+  /// The day it was paid; null means today.
+  final DateTime? date;
+  final VoidCallback onPickDate;
+
+  /// Whether to open the keyboard right away.
+  final bool autofocus;
+
   final ValueChanged<String> onChanged;
 
   const AmountDisplay({
     super.key,
     required this.value,
     required this.onChanged,
+    required this.onPickDate,
+    this.date,
+    this.autofocus = true,
     this.category,
     this.impact,
   });
@@ -118,12 +129,10 @@ class _AmountDisplayState extends State<AmountDisplay> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Text(
-                  'Today',
-                  style: AppTextStyles.label.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                  ),
+                _DateButton(
+                  date: widget.date,
+                  color: fg,
+                  onTap: widget.onPickDate,
                 ),
               ],
             ),
@@ -142,7 +151,7 @@ class _AmountDisplayState extends State<AmountDisplay> {
                       child: TextField(
                         controller: _text,
                         focusNode: _focus,
-                        autofocus: true,
+                        autofocus: widget.autofocus,
                         onChanged: widget.onChanged,
                         keyboardType: const TextInputType.numberWithOptions(
                           decimal: true,
@@ -177,7 +186,7 @@ class _AmountDisplayState extends State<AmountDisplay> {
               Text(
                 impact,
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: AppTextStyles.label.copyWith(
                   color: fg,
@@ -187,6 +196,68 @@ class _AmountDisplayState extends State<AmountDisplay> {
               ),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Today", "Yesterday" or "Dec 5", with a tap to change it.
+class _DateButton extends StatelessWidget {
+  final DateTime? date;
+  final Color color;
+  final VoidCallback onTap;
+  const _DateButton({
+    required this.date,
+    required this.color,
+    required this.onTap,
+  });
+
+  String get _label {
+    final now = DateTime.now();
+    final day = date ?? now;
+    final daysAgo = DateTime.utc(
+      now.year,
+      now.month,
+      now.day,
+    ).difference(DateTime.utc(day.year, day.month, day.day)).inDays;
+    return switch (daysAgo) {
+      0 => 'Today',
+      1 => 'Yesterday',
+      _ =>
+        (day.year == now.year ? DateFormat.MMMd() : DateFormat.yMMMd()).format(
+          day,
+        ),
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Date, $_label',
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _label,
+                  style: AppTextStyles.label.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Icon(Icons.expand_more_rounded, size: 18, color: color),
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { Ajv, type ValidateFunction } from 'ajv';
 import { AppError } from '../lib/errors.js';
 import { logger } from '../lib/logger.js';
-import { generateStructured, type GeminiResponseSchema } from '../lib/gemini.js';
+import { generateStructured, type AiImage, type GeminiResponseSchema } from '../lib/gemini.js';
 import { toGeminiSchema, type JsonSchema } from './schemaConverter.js';
 
 /**
@@ -18,8 +18,6 @@ import { toGeminiSchema, type JsonSchema } from './schemaConverter.js';
 export interface AiTaskLimits {
   maxInputTokens?: number;
   maxOutputTokens?: number;
-  /** Thinking-token budget; `0` disables reasoning on 2.5+ models. */
-  thinkingBudget?: number;
 }
 
 export interface AiTask<TOutput> {
@@ -76,8 +74,8 @@ const fillTemplate = (
 ): string => tpl.replace(/\{\{(\w+)\}\}/g, (_, k: string) => String(vars[k] ?? ''));
 
 /**
- * Runs an AI task: interpolates the prompt with [variables], asks Gemini for a
- * response constrained to the task's schema, validates the result against that
+ * Runs an AI task: interpolates the prompt with [variables], asks Gemini (with
+ * [image] when the task reads one) for a response constrained to the task's schema, validates the result against that
  * same schema, and returns it typed as [TOutput].
  *
  * Pure with respect to the task definition: behaviour is driven entirely by the
@@ -88,6 +86,7 @@ const fillTemplate = (
 export const runAiTask = async <TOutput>(
   task: AiTask<TOutput>,
   variables: Record<string, string | number> = {},
+  image?: AiImage,
 ): Promise<TOutput> => {
   const { prompt, geminiSchema, validate } = compileTask(task.key);
 
@@ -96,7 +95,7 @@ export const runAiTask = async <TOutput>(
     responseSchema: geminiSchema,
     maxInputTokens: task.limits.maxInputTokens,
     maxOutputTokens: task.limits.maxOutputTokens,
-    thinkingBudget: task.limits.thinkingBudget,
+    image,
   });
 
   if (!validate(raw)) {
